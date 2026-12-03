@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import axios from 'axios'
 
-const BASE_URL = 'https://owode-platform.onrender.com/api'
+const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.owodealajo.com/api'
 
 const api = axios.create({
   baseURL: BASE_URL,

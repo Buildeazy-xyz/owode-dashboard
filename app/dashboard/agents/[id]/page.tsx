@@ -1,0 +1,499 @@
+'use client'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
+import Link from 'next/link'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
+import { ArrowLeft, ChevronLeft, ChevronRight, Phone, MapPinOff, Footprints, Users, Receipt, Landmark, CircleCheck, ArrowRightLeft } from 'lucide-react'
+import {
+  field, AgentDay, AgentDetail, OverviewAgent,
+  naira, lagosDay, shiftDay, clock, dateAndTime, shortDate, longDay, hoursText, mapLink, problem,
+} from '../../../../lib/field'
+import { Pill, Avatar, Modal, ErrorBox, Empty, Spinner, Photo, Btn } from '../../../../components/field/ui'
+
+const DayMap = dynamic(() => import('../../../../components/field/DayMap'), {
+  ssr: false,
+  loading: () => <div className="h-[520px] w-full animate-pulse bg-gray-100" />,
+})
+
+const okDate = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
+const FREQ: Record<string, string> = { daily: 'daily', weekly: 'weekly', monthly: 'monthly' }
+
+export default function AgentPage() {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <AgentView />
+    </Suspense>
+  )
+}
+
+function AgentView() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const sp = useSearchParams()
+  const today = lagosDay()
+  const date = okDate(sp.get('date')) && okDate(sp.get('date'))! <= today ? okDate(sp.get('date'))! : today
+  const isToday = date === today
+
+  const dayKey = `${id}|${date}`
+  const [tick, setTick] = useState(0)
+  const [detailState, setDetailState] = useState<{ data: AgentDetail | null; err: string }>({ data: null, err: '' })
+  const [dayState, setDayState] = useState<{ key: string; data: AgentDay | null; err: string; at: number }>({ key: '', data: null, err: '', at: 0 })
+  const [focusState, setFocusState] = useState<{ key: string; i: number | null }>({ key: '', i: null })
+  const [moving, setMoving] = useState<AgentDetail['savers'][number] | null>(null)
+  const [toast, setToast] = useState('')
+  const [allPayments, setAllPayments] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    field.agent(id)
+      .then((data) => live && setDetailState({ data, err: '' }))
+      .catch((e) => live && setDetailState((s) => ({ data: s.data, err: problem(e, 'Could not load this agent') })))
+    return () => {
+      live = false
+    }
+  }, [id, tick])
+
+  useEffect(() => {
+    let live = true
+    const key = `${id}|${date}`
+    const load = () =>
+      field.agentDay(id, date)
+        .then((data) => live && setDayState({ key, data, err: '', at: Date.now() }))
+        .catch((e) => live && setDayState((s) => ({ key, data: s.key === key ? s.data : null, err: problem(e, 'Could not load the day'), at: Date.now() })))
+    load()
+    const t = isToday ? setInterval(load, 60_000) : undefined
+    return () => {
+      live = false
+      if (t) clearInterval(t)
+    }
+  }, [id, date, isToday])
+
+  const detail = detailState.data
+  const detailErr = detailState.err
+  const day = dayState.key === dayKey ? dayState.data : null
+  const dayErr = dayState.key === dayKey ? dayState.err : ''
+  const focus = focusState.key === dayKey ? focusState.i : null
+  const setFocus = (i: number) => setFocusState({ key: dayKey, i })
+
+  const goDate = (d: string) => router.replace(`/dashboard/agents/${id}${d === today ? '' : `?date=${d}`}`, { scroll: false })
+
+  const name = detail?.agent.fullName ?? day?.agent.name ?? ''
+  const phone = detail?.agent.phone ?? day?.agent.phone ?? ''
+
+  if (detailErr && !day) return <ErrorBox>{detailErr}</ErrorBox>
+
+  return (
+    <div className="max-w-7xl">
+      <Link href={`/dashboard/agents${isToday ? '' : `?date=${date}`}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-blue-900 mb-4">
+        <ArrowLeft size={16} /> Field agents
+      </Link>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div className="flex items-center gap-4">
+          <Avatar name={name} size="lg" />
+          <div>
+            <h1 className="text-3xl font-bold text-blue-900">{name || '…'}</h1>
+            <div className="flex items-center gap-3 mt-1 text-sm text-gray-500">
+              {phone && (
+                <a href={`tel:${phone}`} className="inline-flex items-center gap-1.5 hover:text-blue-900">
+                  <Phone size={14} /> {phone}
+                </a>
+              )}
+              {detail && !detail.agent.isActive && <Pill tone="grey">Switched off</Pill>}
+              {detail && <span>{detail.savers.filter((s) => s.isActive).length} savers</span>}
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button aria-label="Day before" onClick={() => goDate(shiftDay(date, -1))} className="h-10 w-10 rounded-xl bg-white ring-1 ring-gray-200 hover:bg-gray-50 flex items-center justify-center text-blue-900">
+            <ChevronLeft size={18} />
+          </button>
+          <input type="date" value={date} max={today} onChange={(e) => e.target.value && goDate(e.target.value)} aria-label="Pick a day" className="h-10 rounded-xl bg-white ring-1 ring-gray-200 px-3 text-sm font-semibold text-blue-900" />
+          <button aria-label="Day after" disabled={isToday} onClick={() => goDate(shiftDay(date, 1))} className="h-10 w-10 rounded-xl bg-white ring-1 ring-gray-200 hover:bg-gray-50 flex items-center justify-center text-blue-900 disabled:opacity-40">
+            <ChevronRight size={18} />
+          </button>
+          {!isToday && (
+            <button onClick={() => goDate(today)} className="h-10 px-4 rounded-xl text-sm font-semibold text-blue-900 hover:bg-blue-50">Today</button>
+          )}
+        </div>
+      </div>
+
+      <h2 className="text-lg font-bold text-blue-900 mb-3">{isToday ? 'Today, ' : ''}{longDay(date)}</h2>
+      {dayErr && <ErrorBox>{dayErr}</ErrorBox>}
+      {!day && !dayErr && <Spinner label="Loading the day…" />}
+      {day && <DaySection day={day} isToday={isToday} focus={focus} onFocus={setFocus} asOf={dayState.at} />}
+
+      {detail && (
+        <>
+          <Section icon={<Users size={18} />} title="Savers" note="Balances are from the agent’s records. They never touch OWODE Alajo wallets.">
+            <SaversTable detail={detail} onMove={setMoving} />
+          </Section>
+
+          <Section icon={<Receipt size={18} />} title="Recent payments" note="The last 60 this agent recorded.">
+            {detail.collections.length === 0 ? (
+              <Empty icon={<Receipt size={20} />} title="No payments recorded yet" />
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500 bg-gray-50/70">
+                        <th className="px-5 py-3 font-semibold">When</th>
+                        <th className="px-4 py-3 font-semibold">Saver</th>
+                        <th className="px-4 py-3 font-semibold text-right">Amount</th>
+                        <th className="px-4 py-3 font-semibold">How</th>
+                        <th className="px-4 py-3 font-semibold">Status</th>
+                        <th className="px-4 py-3 font-semibold">Handed in</th>
+                        <th className="px-4 py-3 font-semibold">Where</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {(allPayments ? detail.collections : detail.collections.slice(0, 12)).map((c) => {
+                        const where = mapLink(c.latitude, c.longitude)
+                        return (
+                          <tr key={c.id}>
+                            <td className="px-5 py-3 text-gray-700 whitespace-nowrap">{dateAndTime(c.at)}<span className="block text-xs font-mono text-gray-400">{c.reference}</span></td>
+                            <td className="px-4 py-3 font-medium text-gray-900">{c.saver}</td>
+                            <td className="px-4 py-3 text-right font-semibold tabular-nums">{naira(c.amount)}</td>
+                            <td className="px-4 py-3 text-gray-700">{c.method === 'bank_transfer' ? 'Bank transfer' : 'Cash'}</td>
+                            <td className="px-4 py-3">
+                              {c.status === 'DISPUTED' ? <Pill tone="red">Disputed</Pill> : c.status === 'VOIDED' ? <Pill tone="grey">Voided</Pill> : <Pill tone="green">Recorded</Pill>}
+                            </td>
+                            <td className="px-4 py-3 text-gray-700">{c.method !== 'cash' ? <span className="text-gray-400">Not cash</span> : c.handedIn ? 'Yes' : <span className="font-semibold text-amber-700">Still with agent</span>}</td>
+                            <td className="px-4 py-3">{where ? <a href={where} target="_blank" rel="noreferrer" className="text-blue-800 font-semibold hover:underline">Map</a> : <span className="text-gray-400">—</span>}</td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {detail.collections.length > 12 && (
+                  <button onClick={() => setAllPayments((v) => !v)} className="w-full py-3 text-sm font-semibold text-blue-800 hover:bg-blue-50 border-t border-gray-100">
+                    {allPayments ? 'Show fewer' : `Show all ${detail.collections.length}`}
+                  </button>
+                )}
+              </>
+            )}
+          </Section>
+
+          <Section icon={<Landmark size={18} />} title="Hand-ins" note="Cash this agent paid into OWODE's bank account.">
+            {detail.handovers.length === 0 ? (
+              <Empty icon={<Landmark size={20} />} title="No hand-ins yet" />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-gray-500 bg-gray-50/70">
+                      <th className="px-5 py-3 font-semibold">Sent</th>
+                      <th className="px-4 py-3 font-semibold text-right">Should be</th>
+                      <th className="px-4 py-3 font-semibold text-right">Paid in</th>
+                      <th className="px-4 py-3 font-semibold">Status</th>
+                      <th className="px-4 py-3 font-semibold">Note</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {detail.handovers.map((h) => (
+                      <tr key={h.id}>
+                        <td className="px-5 py-3 whitespace-nowrap text-gray-700">{dateAndTime(h.createdAt)}<span className="block text-xs font-mono text-gray-400">{h.reference}</span></td>
+                        <td className="px-4 py-3 text-right tabular-nums">{naira(h.expectedAmount)}</td>
+                        <td className={`px-4 py-3 text-right font-semibold tabular-nums ${h.declaredAmount < h.expectedAmount ? 'text-red-600' : ''}`}>{naira(h.declaredAmount)}</td>
+                        <td className="px-4 py-3">
+                          {h.status === 'CONFIRMED' ? <Pill tone="green">Confirmed</Pill> : h.status === 'REJECTED' ? <Pill tone="red">Rejected</Pill> : (
+                            <Link href="/dashboard/agents?tab=handins"><Pill tone="amber">Waiting for you</Pill></Link>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-gray-600">{h.reviewNote || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Section>
+        </>
+      )}
+
+      {moving && detail && (
+        <MoveSaver
+          saver={moving}
+          fromId={detail.agent.id}
+          fromName={detail.agent.fullName}
+          onClose={() => setMoving(null)}
+          onMoved={(m) => {
+            setMoving(null)
+            setToast(m)
+            setTimeout(() => setToast(''), 3500)
+            setTick((t) => t + 1)
+          }}
+        />
+      )}
+      {toast && (
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 ml-32 z-[1100] bg-blue-950 text-white rounded-2xl px-5 py-3 shadow-xl flex items-center gap-2 text-sm font-medium">
+          <CircleCheck size={18} className="text-emerald-400" /> {toast}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------- The day: map, selfie, timeline ----------------
+function DaySection({ day, isToday, focus, onFocus, asOf }: { day: AgentDay; isToday: boolean; focus: number | null; onFocus: (i: number) => void; asOf: number }) {
+  const sh = day.shift
+  const payments = day.stops.filter((s) => s.kind === 'payment' && s.status !== 'VOIDED')
+  const collected = payments.reduce((t, s) => t + (s.amount || 0), 0)
+  const visits = day.stops.filter((s) => s.kind === 'no_payment').length
+  const hasPlaces = !!(sh?.start || sh?.end || day.trail.length || day.stops.some((s) => s.latitude != null))
+
+  const hours = useMemo(() => {
+    if (!sh) return 0
+    const lastSeen = [day.trail.at(-1)?.at, day.stops.at(-1)?.at].filter(Boolean).map((v) => new Date(v as string).getTime())
+    const until = sh.endedAt ? new Date(sh.endedAt).getTime() : isToday ? asOf : lastSeen.length ? Math.max(...lastSeen) : new Date(sh.startedAt).getTime()
+    return Math.max(0, (until - new Date(sh.startedAt).getTime()) / 3_600_000)
+  }, [sh, day, isToday, asOf])
+
+  if (!sh && day.stops.length === 0)
+    return (
+      <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm mb-10">
+        <Empty icon={<Footprints size={20} />} title={isToday ? `${day.agent.name} has not started today` : `${day.agent.name} did not work this day`}>
+          {isToday ? 'When they tap “Start my day” in Owodeexpress, their selfie, start point and trail show here.' : 'No start, no payments and no visits were recorded.'}
+        </Empty>
+      </div>
+    )
+
+  const status = !sh
+    ? { tone: 'amber' as const, text: 'Worked without starting the day' }
+    : sh.endedAt
+      ? { tone: 'navy' as const, text: `Ended ${clock(sh.endedAt)}` }
+      : isToday
+        ? { tone: 'green' as const, text: 'Working now', live: true }
+        : { tone: 'amber' as const, text: 'Did not end the day' }
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start mb-10">
+      <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden isolate">
+        {hasPlaces ? (
+          <DayMap data={day} focus={focus} className="h-[520px] w-full" />
+        ) : (
+          <div className="h-[520px] flex items-center justify-center">
+            <Empty icon={<MapPinOff size={20} />} title="No locations for this day">The phone did not share a location. Location may have been switched off.</Empty>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 border-t border-gray-100 text-xs text-gray-600">
+          <Legend swatch={<span className="h-4 w-4 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center">S</span>}>Start</Legend>
+          <Legend swatch={<span className="h-4 w-4 rounded-full bg-amber-500" />}>Payment</Legend>
+          <Legend swatch={<span className="h-4 w-4 rounded-full bg-slate-200 ring-1 ring-slate-300" />}>No payment</Legend>
+          <Legend swatch={<span className="h-4 w-4 rounded-full bg-red-100 ring-2 ring-red-600" />}>Disputed</Legend>
+          <Legend swatch={<span className="h-4 w-4 rounded bg-blue-950 text-amber-400 text-[9px] font-bold flex items-center justify-center">E</span>}>End</Legend>
+          <Legend swatch={<span className="h-1 w-6 rounded bg-blue-900" />}>Trail</Legend>
+          <span className="ml-auto text-gray-400">
+            {day.trail.length ? `${day.trail.length} trail points` : sh ? 'No trail recorded' : ''}
+            {isToday && sh?.trackingOn && !sh.endedAt ? ' · recording' : ''}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-5">
+        <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden">
+          {sh?.hasSelfie ? (
+            <div className="relative">
+              <Photo key={sh.id} load={() => field.selfie(sh.id)} alt={`${day.agent.name}'s start-of-day selfie`} className="h-64 w-full" />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-blue-950/90 to-transparent px-4 pt-10 pb-3 text-white">
+                <p className="text-xs text-white/70">Selfie at start</p>
+                <p className="font-semibold">{clock(sh.startedAt)}{sh.start?.accuracy ? <span className="font-normal text-white/70"> · within {Math.round(sh.start.accuracy)} m</span> : null}</p>
+              </div>
+            </div>
+          ) : null}
+          <div className="p-5">
+            <Pill tone={status.tone} live={'live' in status ? status.live : false}>{status.text}</Pill>
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <Fact k="Started" v={sh ? clock(sh.startedAt) : '—'} />
+              <Fact k="Ended" v={sh?.endedAt ? clock(sh.endedAt) : sh ? (isToday ? 'Still working' : 'Never') : '—'} warn={!!sh && !sh.endedAt && !isToday} />
+              <Fact k="Time out" v={sh ? hoursText(Math.round(hours * 10) / 10) : '—'} />
+              <Fact k="Walked" v={day.trail.length > 1 ? `${day.distanceKm} km` : '—'} />
+              <Fact k="Collected" v={naira(collected)} />
+              <Fact k="Payments" v={`${payments.length}${visits ? ` · ${visits} no pay` : ''}`} />
+            </dl>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm">
+          <p className="px-5 pt-4 pb-2 text-sm font-bold text-blue-900">Timeline</p>
+          <ol className="max-h-80 overflow-y-auto px-3 pb-3">
+            {sh && <TimelineRow time={clock(sh.startedAt)} mark={<span className="h-6 w-6 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">S</span>}>Started the day</TimelineRow>}
+            {day.stops.map((s, i) => (
+              <li key={i}>
+                <button
+                  onClick={() => onFocus(i)}
+                  disabled={s.latitude == null}
+                  className={`w-full flex items-start gap-3 rounded-xl px-2 py-2 text-left hover:bg-blue-50 disabled:hover:bg-transparent ${focus === i ? 'bg-blue-50' : ''}`}
+                >
+                  <span className={`mt-0.5 h-6 w-6 shrink-0 rounded-full text-[11px] font-bold flex items-center justify-center ${
+                    s.kind === 'no_payment' ? 'bg-slate-200 text-slate-700' : s.status === 'DISPUTED' || s.status === 'VOIDED' ? 'bg-red-100 text-red-700 ring-2 ring-red-600' : 'bg-amber-500 text-blue-950'
+                  }`}>{i + 1}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm text-gray-900">
+                      {s.kind === 'payment' ? <><b className="tabular-nums">{naira(s.amount)}</b> from {s.saver}</> : <>No payment · {s.saver}</>}
+                    </span>
+                    <span className="block text-xs text-gray-500">
+                      {clock(s.at)}
+                      {s.kind === 'no_payment' && s.reason ? ` · ${s.reason}` : ''}
+                      {s.status === 'DISPUTED' ? ' · disputed' : s.status === 'VOIDED' ? ' · voided' : ''}
+                      {s.latitude == null ? ' · no location' : ''}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {sh?.endedAt && <TimelineRow time={clock(sh.endedAt)} mark={<span className="h-6 w-6 rounded-md bg-blue-950 text-amber-400 text-[10px] font-bold flex items-center justify-center">E</span>}>Ended the day</TimelineRow>}
+            {sh && !sh.endedAt && !isToday && <TimelineRow time="" mark={<span className="block h-6 w-6 rounded-full bg-amber-100 ring-2 ring-amber-500" />}><span className="text-amber-700 font-semibold">Never tapped “End my day”</span></TimelineRow>}
+          </ol>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Legend({ swatch, children }: { swatch: React.ReactNode; children: React.ReactNode }) {
+  return <span className="inline-flex items-center gap-1.5">{swatch}{children}</span>
+}
+function Fact({ k, v, warn }: { k: string; v: string; warn?: boolean }) {
+  return (
+    <div>
+      <dt className="text-xs text-gray-500">{k}</dt>
+      <dd className={`font-semibold tabular-nums ${warn ? 'text-amber-700' : 'text-gray-900'}`}>{v}</dd>
+    </div>
+  )
+}
+function TimelineRow({ time, mark, children }: { time: string; mark: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-3 px-2 py-2">
+      <span className="mt-0.5 shrink-0">{mark}</span>
+      <span>
+        <span className="block text-sm text-gray-900">{children}</span>
+        {time && <span className="block text-xs text-gray-500">{time}</span>}
+      </span>
+    </li>
+  )
+}
+
+function Section({ icon, title, note, children }: { icon: React.ReactNode; title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-8">
+      <div className="flex items-end justify-between gap-4 mb-3">
+        <h2 className="text-lg font-bold text-blue-900 inline-flex items-center gap-2">{icon}{title}</h2>
+        {note && <p className="text-xs text-gray-400 text-right">{note}</p>}
+      </div>
+      <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden">{children}</div>
+    </section>
+  )
+}
+
+// ---------------- Savers ----------------
+function SaversTable({ detail, onMove }: { detail: AgentDetail; onMove: (s: AgentDetail['savers'][number]) => void }) {
+  if (!detail.savers.length) return <Empty icon={<Users size={20} />} title="No savers yet">The agent adds savers from Owodeexpress.</Empty>
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-gray-500 bg-gray-50/70">
+            <th className="px-5 py-3 font-semibold">Saver</th>
+            <th className="px-4 py-3 font-semibold">Plan</th>
+            <th className="px-4 py-3 font-semibold">Area</th>
+            <th className="px-4 py-3 font-semibold text-right">Balance</th>
+            <th className="px-4 py-3 font-semibold">This cycle</th>
+            <th className="px-4 py-3 font-semibold">Last paid</th>
+            <th className="px-4 py-3" />
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {detail.savers.map((s) => (
+            <tr key={s.id} className={s.isActive ? '' : 'opacity-50'}>
+              <td className="px-5 py-3">
+                <p className="font-semibold text-gray-900">{s.name}</p>
+                <p className="text-xs text-gray-500">{s.phone}</p>
+              </td>
+              <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{naira(s.planAmount)} {FREQ[s.frequency] ?? s.frequency}</td>
+              <td className="px-4 py-3 text-gray-700">{s.area || '—'}</td>
+              <td className="px-4 py-3 text-right">
+                <p className="font-semibold tabular-nums">{naira(s.balance)}</p>
+                {s.disputed > 0 && <p className="text-xs font-semibold text-red-600">{naira(s.disputed)} disputed</p>}
+                {s.openWithdrawal && <p className="text-xs font-semibold text-amber-700">withdrawal waiting</p>}
+              </td>
+              <td className="px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className="h-1.5 w-20 rounded-full bg-gray-100 overflow-hidden">
+                    <div className="h-full bg-amber-500" style={{ width: `${Math.min(100, (s.stampsThisCycle / 31) * 100)}%` }} />
+                  </div>
+                  <span className="text-xs tabular-nums text-gray-600">{s.stampsThisCycle}/31</span>
+                </div>
+                {s.cyclesCompleted > 0 && <p className="text-xs text-gray-400 mt-0.5">{s.cyclesCompleted} full cycle{s.cyclesCompleted === 1 ? '' : 's'}</p>}
+              </td>
+              <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{s.lastPaidAt ? shortDate(s.lastPaidAt) : <span className="text-gray-400">Never</span>}</td>
+              <td className="px-4 py-3 text-right">
+                <button onClick={() => onMove(s)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50">
+                  <ArrowRightLeft size={14} /> Move
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function MoveSaver({ saver, fromId, fromName, onClose, onMoved }: {
+  saver: AgentDetail['savers'][number]; fromId: string; fromName: string; onClose: () => void; onMoved: (m: string) => void
+}) {
+  const [agents, setAgents] = useState<OverviewAgent[] | null>(null)
+  const [to, setTo] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => {
+    field.overview().then((o) => setAgents(o.agents.filter((a) => a.id !== fromId && a.isActive))).catch((e) => setErr(problem(e)))
+  }, [fromId])
+  const go = async () => {
+    if (!to) return setErr('Pick the agent to move them to')
+    setBusy(true)
+    setErr('')
+    try {
+      const r = await field.moveSaver(saver.id, to)
+      onMoved(`${saver.name} now saves with ${r.agent}`)
+    } catch (e) {
+      setErr(problem(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title={`Move ${saver.name ?? 'saver'}`} onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-gray-600">
+          From now on the new agent visits {saver.name} and records their payments. Their savings of {naira(saver.balance)} and their history move with them.
+        </p>
+        {!agents && !err && <Spinner />}
+        {agents && agents.length === 0 && <p className="text-sm text-gray-500">There is no other active agent to move them to. Add one first.</p>}
+        {agents && agents.length > 0 && (
+          <div className="space-y-2" role="radiogroup" aria-label="New agent">
+            {agents.map((a) => (
+              <label key={a.id} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ring-1 cursor-pointer ${to === a.id ? 'ring-2 ring-blue-800 bg-blue-50' : 'ring-gray-200 hover:bg-gray-50'}`}>
+                <input type="radio" name="to" value={a.id} checked={to === a.id} onChange={() => setTo(a.id)} className="sr-only" />
+                <Avatar name={a.name} />
+                <span className="flex-1">
+                  <span className="block font-semibold text-gray-900">{a.name}</span>
+                  <span className="block text-xs text-gray-500">{a.savers} savers · {a.phone}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-gray-400">Moving from {fromName}. Cash {fromName.split(' ')[0]} already collected stays theirs to hand in.</p>
+        {err && <ErrorBox>{err}</ErrorBox>}
+        <div className="flex gap-3">
+          <Btn kind="ghost" onClick={onClose}>Cancel</Btn>
+          <div className="flex-1" />
+          <Btn kind="primary" busy={busy} disabled={!to} onClick={go}>Move saver</Btn>
+        </div>
+      </div>
+    </Modal>
+  )
+}

@@ -62,7 +62,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { href: '/dashboard/ajo', label: 'Standard Ajo', icon: '🤝' },
     { href: '/dashboard/guaranteed', label: 'Guaranteed Ajo', icon: '🛡️' },
     { href: '/dashboard/savings', label: 'Savings Goals', icon: '🐷' },
-    { href: '/dashboard/agents', label: 'Agents', icon: '🧑‍💼' },
+    { href: '/dashboard/agents', label: 'Field agents', icon: '🧑‍💼' },
     { href: '/dashboard/ajo-approvals', label: 'Ajo Approvals', icon: '✓' },
     { href: '/dashboard/kyc', label: 'KYC', icon: '📋' },
     { href: '/dashboard/recovery', label: 'Recovery', icon: '⚠️' },
@@ -90,7 +90,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               key={item.href}
               href={item.href}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl transition text-sm font-medium ${
-                pathname === item.href
+                pathname === item.href || (item.href !== '/dashboard' && pathname?.startsWith(item.href + '/'))
                   ? 'bg-white/20 text-white'
                   : 'text-white/60 hover:bg-white/10 hover:text-white'
               }`}
