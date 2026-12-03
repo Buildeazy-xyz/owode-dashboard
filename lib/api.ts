@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import axios from 'axios'
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.owodealajo.com/api'
+// The live dashboard always talks to the live OWODE server.
+// NEXT_PUBLIC_API_URL is only read in local development (npm run dev), never in the built site.
+const BASE_URL = (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_API_URL) || 'https://api.owodealajo.com/api'
 
 const api = axios.create({
   baseURL: BASE_URL,
