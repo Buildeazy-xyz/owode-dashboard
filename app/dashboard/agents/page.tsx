@@ -11,6 +11,7 @@ import {
   naira, lagosDay, shiftDay, clock, dateAndTime, shortDate, longDay, daysSince, hoursText, mapLink, problem, me,
 } from '../../../lib/field'
 import { Pill, Avatar, Modal, CopyText, ErrorBox, Empty, Spinner, Photo, Btn, inputCls } from '../../../components/field/ui'
+import { PageHeader, HeaderButton } from '../../../components/shell/PageHeader'
 
 type Tab = 'day' | 'handins' | 'withdrawals' | 'disputes' | 'agents'
 const TABS: Tab[] = ['day', 'handins', 'withdrawals', 'disputes', 'agents']
@@ -90,6 +91,7 @@ function FieldAgents() {
     setToast(m)
     setTimeout(() => setToast(''), 3500)
     refresh()
+    window.dispatchEvent(new Event('owode:badges'))
   }
 
   const counts = ov?.totals
@@ -102,18 +104,16 @@ function FieldAgents() {
   ]
 
   return (
-    <div className="max-w-7xl">
-      <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-3xl font-bold text-blue-900">Field agents</h1>
-          <p className="text-gray-500 mt-1">
-            Owodeexpress. Cash the agents collect is recorded here. It never touches anyone&apos;s OWODE Alajo wallet.
-          </p>
-        </div>
-        <Btn kind="gold" onClick={() => setAdding(true)}>
-          <UserPlus size={16} /> Add agent
-        </Btn>
-      </div>
+    <div>
+      <PageHeader
+        title="Field agents"
+        note="Owodeexpress. Cash the agents collect is recorded here, never in anyone’s OWODE Alajo wallet."
+        actions={
+          <HeaderButton kind="solid" onClick={() => setAdding(true)}>
+            <UserPlus size={16} aria-hidden="true" /> Add agent
+          </HeaderButton>
+        }
+      />
 
       <div role="tablist" aria-label="Field agents" className="flex flex-wrap gap-2 mb-6 border-b border-gray-200">
         {tabs.map((t) => {

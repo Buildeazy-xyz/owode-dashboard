@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { adminAPI } from '../../../lib/api'
+import { PageHeader, HeaderButton, HeaderSearch } from '../../../components/shell/PageHeader'
 
 export default function SavingsPage() {
   const [goals, setGoals] = useState<any[]>([])
@@ -53,19 +54,11 @@ export default function SavingsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-blue-900">Savings Goals</h1>
-          <p className="text-gray-500 mt-1">{goals.length} total savings goals</p>
-        </div>
-        <input
-          type="text"
-          placeholder="Search by title or user..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500 w-72"
-        />
-      </div>
+      <PageHeader
+        title="Savings goals"
+        note={goals.length === 1 ? '1 savings goal' : `${goals.length} savings goals`}
+        actions={<HeaderSearch value={search} onChange={setSearch} placeholder="Search by goal or member" />}
+      />
 
       <div className="grid grid-cols-4 gap-4 mb-8">
         {[

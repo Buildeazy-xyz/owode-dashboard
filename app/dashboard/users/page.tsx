@@ -1,6 +1,11 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { Download, Lock, LockOpen, X, Loader2 } from 'lucide-react'
 import { adminAPI } from '../../../lib/api'
+import { naira, shortDate } from '../../../lib/field'
+import { serif } from '../../../lib/fonts'
+import { PageHeader, HeaderButton, HeaderSearch } from '../../../components/shell/PageHeader'
 
 interface Wallet {
   balance: number
@@ -22,210 +27,348 @@ interface User {
   wallet: Wallet | null
 }
 
+type Filter = 'all' | 'verified' | 'unverified' | 'locked'
+type Sort = 'newest' | 'balance' | 'trust'
+const PAGE = 25
+const ROLE: Record<string, string> = { AGENT: 'Field agent', ADMIN: 'Admin', CONTRIBUTOR: '' }
+
 export default function UsersPage() {
+  return (
+    <Suspense fallback={null}>
+      <UsersView />
+    </Suspense>
+  )
+}
+
+function UsersView() {
+  const sp = useSearchParams()
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [search, setSearch] = useState(sp.get('q') || '')
+  const [filter, setFilter] = useState<Filter>('all')
+  const [sort, setSort] = useState<Sort>('newest')
+  const [page, setPage] = useState(0)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [confirmLock, setConfirmLock] = useState<User | null>(null)
+  const [busy, setBusy] = useState('')
+  const [actionError, setActionError] = useState('')
 
   useEffect(() => {
-    const loadUsers = async () => {
-      try {
-        const response = await adminAPI.getUsers()
-        setUsers(response.data.data)
-      } catch {
-        console.error('Could not load users')
-      } finally {
-        setLoading(false)
-      }
+    let live = true
+    adminAPI
+      .getUsers()
+      .then((r) => live && setUsers(r.data.data || []))
+      .catch(() => live && setLoadError('Could not load members. Check your connection and refresh the page.'))
+      .finally(() => live && setLoading(false))
+    return () => {
+      live = false
     }
-    loadUsers()
   }, [])
 
   const handleVerify = async (userId: string) => {
+    setBusy(userId)
+    setActionError('')
     try {
       await adminAPI.verifyUser(userId)
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, isVerified: true } : u))
-      if (selectedUser?.id === userId) setSelectedUser(prev => prev ? { ...prev, isVerified: true } : null)
+      setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, isVerified: true } : u)))
     } catch {
-      alert('Could not verify user')
+      setActionError('Could not verify this member. Try again.')
+    } finally {
+      setBusy('')
     }
   }
 
-  const handleLockWallet = async (userId: string, isLocked: boolean) => {
+  const handleLockWallet = async (user: User) => {
+    const isLocked = user.wallet?.isLocked ?? false
+    setBusy(user.id)
+    setActionError('')
     try {
-      if (isLocked) {
-        await adminAPI.unlockWallet(userId)
-      } else {
-        await adminAPI.lockWallet(userId)
-      }
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, wallet: u.wallet ? { ...u.wallet, isLocked: !isLocked } : null } : u))
+      if (isLocked) await adminAPI.unlockWallet(user.id)
+      else await adminAPI.lockWallet(user.id)
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, wallet: u.wallet ? { ...u.wallet, isLocked: !isLocked } : null } : u)))
+      setConfirmLock(null)
     } catch {
-      alert('Could not update wallet status')
+      setActionError(isLocked ? 'Could not unlock this wallet. Try again.' : 'Could not lock this wallet. Try again.')
+    } finally {
+      setBusy('')
     }
   }
 
-  const filtered = users.filter(u =>
-    u.fullName.toLowerCase().includes(search.toLowerCase()) ||
-    u.phone.includes(search)
+  const counts = useMemo(
+    () => ({
+      all: users.length,
+      verified: users.filter((u) => u.isVerified).length,
+      unverified: users.filter((u) => !u.isVerified).length,
+      locked: users.filter((u) => u.wallet?.isLocked).length,
+    }),
+    [users],
   )
 
-  if (loading) return <div className="text-blue-800 font-semibold">Loading users...</div>
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    const list = users.filter((u) => {
+      if (q && !(u.fullName.toLowerCase().includes(q) || u.phone.includes(q.replace(/\s/g, '')))) return false
+      if (filter === 'verified') return u.isVerified
+      if (filter === 'unverified') return !u.isVerified
+      if (filter === 'locked') return !!u.wallet?.isLocked
+      return true
+    })
+    if (sort === 'balance') list.sort((a, b) => (b.wallet?.balance || 0) - (a.wallet?.balance || 0))
+    else if (sort === 'trust') list.sort((a, b) => (a.trustScore || 0) - (b.trustScore || 0))
+    return list
+  }, [users, search, filter, sort])
+
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE))
+  const current = Math.min(page, pages - 1)
+  const rows = shown.slice(current * PAGE, current * PAGE + PAGE)
+  const selected = users.find((u) => u.id === selectedId) || null
+
+  const download = () => {
+    const head = ['Name', 'Phone', 'Email', 'Role', 'Wallet balance', 'Total saved', 'Trust score', 'Verified', 'Wallet locked', 'Joined']
+    const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const lines = shown.map((u) =>
+      [u.fullName, u.phone, u.email, u.role, u.wallet?.balance ?? 0, u.wallet?.totalSaved ?? 0, Math.round(u.trustScore || 0), u.isVerified ? 'Yes' : 'No', u.wallet?.isLocked ? 'Yes' : 'No', new Date(u.createdAt).toISOString().slice(0, 10)].map(cell).join(','),
+    )
+    const blob = new Blob([[head.map(cell).join(','), ...lines].join('\n')], { type: 'text/csv' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `owode-members-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  const chips: { key: Filter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'verified', label: 'Verified' },
+    { key: 'unverified', label: 'Not verified' },
+    { key: 'locked', label: 'Locked wallets' },
+  ]
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-blue-900">Users</h1>
-          <p className="text-gray-500 mt-1">{users.length} total users on the platform</p>
-        </div>
-        <input
-          type="text"
-          placeholder="Search by name or phone..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500 w-72"
-        />
-      </div>
+      <PageHeader
+        title="Users"
+        note={loading ? 'Loading…' : `${counts.all.toLocaleString('en-NG')} members, ${counts.verified.toLocaleString('en-NG')} verified`}
+        actions={
+          <>
+            <HeaderSearch
+              value={search}
+              onChange={(v) => {
+                setSearch(v)
+                setPage(0)
+              }}
+              placeholder="Search by name or phone"
+            />
+            <HeaderButton onClick={download} disabled={!shown.length}>
+              <Download size={16} aria-hidden="true" /> Download list
+            </HeaderButton>
+          </>
+        }
+      />
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-gray-50 border-b border-gray-100">
-            <tr>
-              <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">User</th>
-              <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">Phone</th>
-              <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">Balance</th>
-              <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">Trust Score</th>
-              <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">KYC</th>
-              <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">Wallet</th>
-              <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map(user => (
-              <tr
-                key={user.id}
-                className="border-b border-gray-50 hover:bg-gray-50 transition cursor-pointer"
-                onClick={() => setSelectedUser(user)}
+      {loadError && <p role="alert" className="mb-4 border-l-[3px] border-[#B42318] bg-[#FEF3F2] px-4 py-3 text-sm text-[#912018]">{loadError}</p>}
+      {actionError && <p role="alert" className="mb-4 border-l-[3px] border-[#B42318] bg-[#FEF3F2] px-4 py-3 text-sm text-[#912018]">{actionError}</p>}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+          {chips.map((c) => {
+            const on = filter === c.key
+            return (
+              <button
+                key={c.key}
+                aria-pressed={on}
+                onClick={() => {
+                  setFilter(c.key)
+                  setPage(0)
+                }}
+                className={`h-9 rounded-full px-3.5 text-[13px] font-semibold transition ${on ? 'bg-[#1E3561] text-white' : 'border border-[#C9D2E0] bg-white text-[#2B3648] hover:bg-[#F5F7FB]'}`}
               >
-                <td className="py-4 px-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-blue-800 rounded-full flex items-center justify-center">
-                      <span className="text-white text-sm font-bold">{user.fullName.charAt(0)}</span>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-gray-800 text-sm">{user.fullName}</p>
-                      <p className="text-gray-400 text-xs">{user.role}</p>
-                    </div>
-                  </div>
-                </td>
-                <td className="py-4 px-6 text-sm text-gray-600">{user.phone}</td>
-                <td className="py-4 px-6">
-                  <span className="font-semibold text-gray-800">₦{user.wallet?.balance?.toLocaleString() || '0'}</span>
-                </td>
-                <td className="py-4 px-6">
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 w-16 bg-gray-100 rounded-full">
-                      <div
-                        className="h-2 rounded-full transition-all"
-                        style={{
-                          width: `${Math.min(user.trustScore, 100)}%`,
-                          backgroundColor: user.trustScore >= 65 ? '#22c55e' : user.trustScore >= 35 ? '#f5a623' : '#ef4444'
-                        }}
-                      />
-                    </div>
-                    <span className="text-xs font-semibold text-gray-600">{Math.round(user.trustScore)}</span>
-                  </div>
-                </td>
-                <td className="py-4 px-6">
-                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${user.isVerified ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                    {user.isVerified ? '✅ Verified' : '⏳ Unverified'}
-                  </span>
-                </td>
-                <td className="py-4 px-6">
-                  <span className={`px-2 py-1 rounded-full text-xs font-semibold ${user.wallet?.isLocked ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-                    {user.wallet?.isLocked ? '🔒 Locked' : '🔓 Active'}
-                  </span>
-                </td>
-                <td className="py-4 px-6" onClick={e => e.stopPropagation()}>
-                  <div className="flex gap-2">
-                    {!user.isVerified && (
-                      <button
-                        onClick={() => handleVerify(user.id)}
-                        className="bg-blue-800 text-white text-xs px-3 py-1.5 rounded-lg hover:bg-blue-900 transition"
-                      >
-                        Verify
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleLockWallet(user.id, user.wallet?.isLocked ?? false)}
-                      className={`text-xs px-3 py-1.5 rounded-lg transition ${user.wallet?.isLocked ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-red-100 text-red-700 hover:bg-red-200'}`}
-                    >
-                      {user.wallet?.isLocked ? 'Unlock' : 'Lock'}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {filtered.length === 0 && (
-          <div className="text-center py-12 text-gray-400">
-            <p className="text-3xl mb-2">👥</p>
-            <p>No users found</p>
-          </div>
-        )}
+                {c.label} <span className={on ? 'font-medium text-white/75' : 'font-medium text-[#5E6A80]'}>{counts[c.key].toLocaleString('en-NG')}</span>
+              </button>
+            )
+          })}
+        </div>
+        <label className="flex items-center gap-2 text-[13px] text-[#5E6A80]">
+          Sort
+          <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-9 rounded-md border border-[#C9D2E0] bg-white px-2.5 text-[13px] text-[#18233A]">
+            <option value="newest">Newest first</option>
+            <option value="balance">Highest balance</option>
+            <option value="trust">Lowest trust score</option>
+          </select>
+        </label>
       </div>
 
-      {/* User Detail Modal */}
-      {selectedUser && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={() => setSelectedUser(null)}>
-          <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center gap-4 mb-6">
-              <div className="w-16 h-16 bg-blue-800 rounded-full flex items-center justify-center">
-                <span className="text-white text-2xl font-bold">{selectedUser.fullName.charAt(0)}</span>
-              </div>
-              <div>
-                <h2 className="text-xl font-bold text-blue-900">{selectedUser.fullName}</h2>
-                <p className="text-gray-500">{selectedUser.phone}</p>
-              </div>
-            </div>
+      <section className="overflow-hidden rounded-md border border-[#DDE3EC] bg-white">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] border-collapse text-sm">
+            <thead>
+              <tr className="bg-[#F8F9FC] text-left text-xs text-[#5E6A80]">
+                <th className="border-b border-[#E3E8F0] px-6 py-3 font-semibold">Member</th>
+                <th className="border-b border-[#E3E8F0] px-3 py-3 text-right font-semibold">Wallet</th>
+                <th className="border-b border-[#E3E8F0] px-3 py-3 font-semibold">Trust score</th>
+                <th className="border-b border-[#E3E8F0] px-3 py-3 font-semibold">KYC</th>
+                <th className="border-b border-[#E3E8F0] px-3 py-3 font-semibold">Wallet status</th>
+                <th className="border-b border-[#E3E8F0] px-3 py-3 font-semibold">Joined</th>
+                <th className="border-b border-[#E3E8F0] py-3 pr-6 pl-3"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((u) => {
+                const trust = Math.round(u.trustScore || 0)
+                return (
+                  <tr key={u.id} className="border-b border-[#EEF1F6] last:border-0 hover:bg-[#FAFBFD]">
+                    <td className="px-6 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className={`${serif.className} flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#EEF2F9] text-[15px] text-[#1E3561]`}>{u.fullName.charAt(0)}</span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{u.fullName}</span>
+                          <span className="mt-0.5 block text-xs text-[#5E6A80]">
+                            {u.phone}
+                            {ROLE[u.role] ? ` · ${ROLE[u.role]}` : ''}
+                          </span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className={`${serif.className} px-3 py-3 text-right text-[15px] tabular-nums`}>{naira(u.wallet?.balance || 0)}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="block h-1.5 w-[72px] overflow-hidden rounded-full bg-[#EEF1F6]">
+                          <span
+                            className={`block h-full ${trust >= 65 ? 'bg-[#1E3561]' : trust >= 35 ? 'bg-[#C98A00]' : 'bg-[#C8202A]'}`}
+                            style={{ width: `${Math.min(100, Math.max(0, trust))}%` }}
+                          />
+                        </span>
+                        <span className="text-[13px] text-[#2B3648] tabular-nums">{trust}</span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-[13px] font-semibold">
+                      {u.isVerified ? <span className="text-[#0F7A4D]">Verified</span> : <span className="text-[#8A5A00]">Not verified</span>}
+                    </td>
+                    <td className="px-3 py-3 text-[13px]">
+                      {u.wallet?.isLocked ? (
+                        <span className="inline-flex h-6 items-center rounded-full bg-[#FDECEC] px-2.5 font-semibold text-[#C8202A]">Locked</span>
+                      ) : u.wallet ? (
+                        <span className="text-[#2B3648]">Active</span>
+                      ) : (
+                        <span className="text-[#5E6A80]">No wallet</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-[13px] whitespace-nowrap text-[#5E6A80]">{shortDate(u.createdAt)} {new Date(u.createdAt).getFullYear()}</td>
+                    <td className="py-3 pr-6 pl-3 text-right whitespace-nowrap">
+                      <button onClick={() => setSelectedId(u.id)} className="inline-flex h-[34px] items-center rounded-md border border-[#C9D2E0] px-3 text-[13px] font-semibold text-[#1E3561] hover:bg-[#F5F7FB]">
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+              {!loading && !rows.length && (
+                <tr>
+                  <td colSpan={7} className="px-6 py-14 text-center text-[#5E6A80]">
+                    {users.length ? 'No members match. Try another name or number, or pick All.' : 'No members yet.'}
+                  </td>
+                </tr>
+              )}
+              {loading && (
+                <tr>
+                  <td colSpan={7} className="px-6 py-14 text-center text-[#5E6A80]">Loading members…</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E3E8F0] px-6 py-3.5 text-[13px] text-[#5E6A80]">
+          <span>
+            {shown.length ? `Showing ${(current * PAGE + 1).toLocaleString('en-NG')}–${Math.min(shown.length, current * PAGE + PAGE).toLocaleString('en-NG')} of ${shown.length.toLocaleString('en-NG')}` : 'Showing 0'}
+          </span>
+          <div className="flex gap-2">
+            <button disabled={current === 0} onClick={() => setPage(current - 1)} className="h-[34px] rounded-md border border-[#C9D2E0] bg-white px-3.5 font-semibold text-[#1E3561] disabled:border-[#E3E8F0] disabled:text-[#8A95A8]">
+              Previous
+            </button>
+            <button disabled={current >= pages - 1} onClick={() => setPage(current + 1)} className="h-[34px] rounded-md border border-[#C9D2E0] bg-white px-3.5 font-semibold text-[#1E3561] disabled:border-[#E3E8F0] disabled:text-[#8A95A8]">
+              Next
+            </button>
+          </div>
+        </div>
+      </section>
 
-            <div className="space-y-0 mb-6">
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && setSelectedId(null)}>
+          <div role="dialog" aria-modal="true" aria-label={selected.fullName} className="w-full max-w-md rounded-lg bg-white p-7 shadow-2xl">
+            <div className="mb-5 flex items-start gap-4">
+              <span className={`${serif.className} flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0F1E3D] text-2xl text-white`}>{selected.fullName.charAt(0)}</span>
+              <div className="min-w-0 flex-1">
+                <h2 className={`${serif.className} text-2xl font-medium`}>{selected.fullName}</h2>
+                <p className="text-sm text-[#5E6A80]">{selected.phone}</p>
+              </div>
+              <button onClick={() => setSelectedId(null)} aria-label="Close" className="-mt-1 -mr-2 rounded-md p-2 text-[#5E6A80] hover:bg-[#F2F4F8]">
+                <X size={18} />
+              </button>
+            </div>
+            <dl className="mb-6">
               {[
-                { label: 'Email', value: selectedUser.email || 'Not provided' },
-                { label: 'Role', value: selectedUser.role },
-                { label: 'Balance', value: `₦${selectedUser.wallet?.balance?.toLocaleString() || '0'}`, color: 'text-green-600' },
-                { label: 'Total Saved', value: `₦${selectedUser.wallet?.totalSaved?.toLocaleString() || '0'}` },
-                { label: 'Trust Score', value: `${Math.round(selectedUser.trustScore)}/100` },
-                { label: 'KYC Status', value: selectedUser.isVerified ? '✅ Verified' : '⏳ Unverified', color: selectedUser.isVerified ? 'text-green-600' : 'text-amber-600' },
-                { label: 'Wallet', value: selectedUser.wallet?.isLocked ? '🔒 Locked' : '🔓 Active', color: selectedUser.wallet?.isLocked ? 'text-red-600' : 'text-green-600' },
-                { label: 'Joined', value: new Date(selectedUser.createdAt).toLocaleDateString() }
-              ].map(item => (
-                <div key={item.label} className="flex justify-between py-3 border-b border-gray-50">
-                  <span className="text-gray-500 text-sm">{item.label}</span>
-                  <span className={`font-semibold text-sm ${item.color || 'text-gray-800'}`}>{item.value}</span>
+                ['Email', selected.email || 'Not given'],
+                ['Account type', ROLE[selected.role] || 'Member'],
+                ['Wallet balance', naira(selected.wallet?.balance || 0)],
+                ['Total saved', naira(selected.wallet?.totalSaved || 0)],
+                ['Trust score', `${Math.round(selected.trustScore || 0)} of 100`],
+                ['KYC', selected.isVerified ? 'Verified' : 'Not verified'],
+                ['Wallet', selected.wallet?.isLocked ? 'Locked' : selected.wallet ? 'Active' : 'No wallet'],
+                ['Joined', new Date(selected.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 border-b border-[#EEF1F6] py-2.5 text-sm">
+                  <dt className="text-[#5E6A80]">{k}</dt>
+                  <dd className={`text-right font-semibold ${v === 'Locked' ? 'text-[#C8202A]' : v === 'Verified' ? 'text-[#0F7A4D]' : ''}`}>{v}</dd>
                 </div>
               ))}
-            </div>
-
-            <div className="flex gap-3">
-              {!selectedUser.isVerified && (
+            </dl>
+            <div className="flex flex-wrap gap-2.5">
+              {!selected.isVerified && (
                 <button
-                  onClick={() => handleVerify(selectedUser.id)}
-                  className="flex-1 bg-blue-800 text-white rounded-xl py-3 font-semibold hover:bg-blue-900 transition text-sm"
+                  onClick={() => handleVerify(selected.id)}
+                  disabled={busy === selected.id}
+                  className="flex h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#1E3561] text-sm font-semibold text-white hover:bg-[#0F1E3D] disabled:opacity-50"
                 >
-                  ✅ Verify User
+                  {busy === selected.id && <Loader2 size={16} className="animate-spin" />} Verify member
                 </button>
               )}
+              {selected.wallet && (
+                <button
+                  onClick={() => setConfirmLock(selected)}
+                  className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-md text-sm font-semibold ${
+                    selected.wallet.isLocked ? 'border border-[#C9D2E0] text-[#1E3561] hover:bg-[#F5F7FB]' : 'border border-[#E8B4B6] text-[#C8202A] hover:bg-[#FEF3F2]'
+                  }`}
+                >
+                  {selected.wallet.isLocked ? <LockOpen size={16} /> : <Lock size={16} />}
+                  {selected.wallet.isLocked ? 'Unlock wallet' : 'Lock wallet'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmLock && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0F1E3D]/60 p-4">
+          <div role="alertdialog" aria-modal="true" aria-label="Confirm" className="w-full max-w-sm rounded-lg bg-white p-6 shadow-2xl">
+            <h2 className={`${serif.className} text-xl font-medium`}>
+              {confirmLock.wallet?.isLocked ? `Unlock ${confirmLock.fullName}'s wallet?` : `Lock ${confirmLock.fullName}'s wallet?`}
+            </h2>
+            <p className="mt-2 text-sm text-[#5E6A80]">
+              {confirmLock.wallet?.isLocked
+                ? 'They can move money again straight away.'
+                : 'They will not be able to move money until you unlock it. Their balance stays as it is.'}
+            </p>
+            <div className="mt-5 flex gap-2.5">
+              <button onClick={() => setConfirmLock(null)} className="h-11 flex-1 rounded-md border border-[#C9D2E0] text-sm font-semibold text-[#2B3648] hover:bg-[#F2F4F8]">Cancel</button>
               <button
-                onClick={() => handleLockWallet(selectedUser.id, selectedUser.wallet?.isLocked ?? false)}
-                className={`flex-1 rounded-xl py-3 font-semibold transition text-sm ${selectedUser.wallet?.isLocked ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-red-100 text-red-700 hover:bg-red-200'}`}
+                onClick={() => handleLockWallet(confirmLock)}
+                disabled={busy === confirmLock.id}
+                className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-md text-sm font-semibold text-white disabled:opacity-50 ${confirmLock.wallet?.isLocked ? 'bg-[#1E3561] hover:bg-[#0F1E3D]' : 'bg-[#C8202A] hover:bg-[#A51A22]'}`}
               >
-                {selectedUser.wallet?.isLocked ? '🔓 Unlock Wallet' : '🔒 Lock Wallet'}
-              </button>
-              <button onClick={() => setSelectedUser(null)} className="flex-1 bg-gray-100 text-gray-600 rounded-xl py-3 font-semibold hover:bg-gray-200 transition text-sm">
-                Close
+                {busy === confirmLock.id && <Loader2 size={16} className="animate-spin" />}
+                {confirmLock.wallet?.isLocked ? 'Unlock wallet' : 'Lock wallet'}
               </button>
             </div>
           </div>

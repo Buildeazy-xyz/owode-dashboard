@@ -2,11 +2,10 @@
 import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
-import { Source_Serif_4 } from 'next/font/google'
 import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react'
 import { adminAPI } from '../lib/api'
+import { serif } from '../lib/fonts'
 
-const serif = Source_Serif_4({ subsets: ['latin'], axes: ['opsz'], display: 'swap' })
 
 // Engraved rosette behind the card, the way banknotes and cheques are printed.
 // Drawn on a canvas in the browser so the page itself stays light.

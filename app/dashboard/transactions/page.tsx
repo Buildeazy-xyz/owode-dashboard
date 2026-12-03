@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { adminAPI } from '../../../lib/api'
+import { PageHeader, HeaderButton, HeaderSearch } from '../../../components/shell/PageHeader'
+import { Download } from 'lucide-react'
 
 interface Transaction {
   id: string
@@ -90,19 +92,15 @@ export default function TransactionsPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-blue-900">Transactions</h1>
-          <p className="text-gray-500 mt-1">{transactions.length} total • {filtered.length} showing</p>
-        </div>
-        <button
-          onClick={exportCSV}
-          className="bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700 transition flex items-center gap-2"
-        >
-          📥 Export CSV
-        </button>
-      </div>
+      <PageHeader
+        title="Transactions"
+        note={`Showing ${filtered.length} of the latest ${transactions.length}`}
+        actions={
+          <HeaderButton onClick={exportCSV}>
+            <Download size={16} aria-hidden="true" /> Export CSV
+          </HeaderButton>
+        }
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-4 gap-4 mb-6">

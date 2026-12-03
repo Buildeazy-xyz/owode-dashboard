@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { adminAPI } from '../../../lib/api'
+import { PageHeader, HeaderButton, HeaderSearch } from '../../../components/shell/PageHeader'
+import { RefreshCw } from 'lucide-react'
 
 const money = (v: any) => '\u20a6' + Number(v || 0).toLocaleString()
 
@@ -28,7 +30,7 @@ export default function AjoApprovalsPage() {
       return
     }
     if (!confirm(`Approve "${g.name}"? Collection starts tomorrow and money begins moving.`)) return
-    try { setBusy(g.id); await adminAPI.approveAjo(g.id); await load() }
+    try { setBusy(g.id); await adminAPI.approveAjo(g.id); await load(); window.dispatchEvent(new Event('owode:badges')) }
     catch (e: any) { alert(e.response?.data?.message || 'Approve failed') }
     finally { setBusy('') }
   }
@@ -38,20 +40,22 @@ export default function AjoApprovalsPage() {
     try {
       setBusy(rejecting.id)
       await adminAPI.rejectAjo(rejecting.id, reason.trim())
-      setRejecting(null); setReason(''); await load()
+      setRejecting(null); setReason(''); await load(); window.dispatchEvent(new Event('owode:badges'))
     } catch (e: any) { alert(e.response?.data?.message || 'Reject failed') }
     finally { setBusy('') }
   }
 
   return (
-    <div className="p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-blue-900">Ajo Approvals</h1>
-          <p className="text-gray-500 text-sm">{groups.length} group(s) waiting</p>
-        </div>
-        <button onClick={load} className="text-sm text-blue-800 font-semibold hover:underline">Refresh</button>
-      </div>
+    <div>
+      <PageHeader
+        title="Àjọ approvals"
+        note={groups.length === 1 ? '1 group waiting' : `${groups.length} groups waiting`}
+        actions={
+          <HeaderButton onClick={() => load()}>
+            <RefreshCw size={16} aria-hidden="true" /> Refresh
+          </HeaderButton>
+        }
+      />
 
       {loading ? (
         <p className="text-gray-500">Loading…</p>

@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { adminAPI } from '../../../lib/api'
+import { PageHeader, HeaderButton, HeaderSearch } from '../../../components/shell/PageHeader'
+import { Plus } from 'lucide-react'
 
 type AjoFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'
 
@@ -98,18 +100,15 @@ export default function AjoPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-blue-900">Standard Ajo Groups</h1>
-          <p className="text-gray-500 mt-1">{groups.length} groups • Min 6, Max 12 members</p>
-        </div>
-        <button
-          onClick={() => setShowCreate(true)}
-          className="bg-blue-800 text-white px-6 py-3 rounded-xl font-semibold hover:bg-blue-900 transition"
-        >
-          + Create Group
-        </button>
-      </div>
+      <PageHeader
+        title="Standard Àjọ groups"
+        note={`${groups.length === 1 ? '1 group' : `${groups.length} groups`}, 6 to 12 members each`}
+        actions={
+          <HeaderButton kind="solid" onClick={() => setShowCreate(true)}>
+            <Plus size={16} aria-hidden="true" /> Create group
+          </HeaderButton>
+        }
+      />
 
       {/* Create Modal */}
       {showCreate && (

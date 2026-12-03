@@ -9,6 +9,7 @@ import {
   naira, lagosDay, shiftDay, clock, dateAndTime, shortDate, longDay, hoursText, mapLink, problem,
 } from '../../../../lib/field'
 import { Pill, Avatar, Modal, ErrorBox, Empty, Spinner, Photo, Btn } from '../../../../components/field/ui'
+import { PageHeader, HeaderButton } from '../../../../components/shell/PageHeader'
 
 const DayMap = dynamic(() => import('../../../../components/field/DayMap'), {
   ssr: false,
@@ -83,40 +84,36 @@ function AgentView() {
   if (detailErr && !day) return <ErrorBox>{detailErr}</ErrorBox>
 
   return (
-    <div className="max-w-7xl">
-      <Link href={`/dashboard/agents${isToday ? '' : `?date=${date}`}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-500 hover:text-blue-900 mb-4">
-        <ArrowLeft size={16} /> Field agents
-      </Link>
-
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-4">
-          <Avatar name={name} size="lg" />
-          <div>
-            <h1 className="text-3xl font-bold text-blue-900">{name || '…'}</h1>
-            <div className="flex items-center gap-3 mt-1 text-sm text-gray-500">
-              {phone && (
-                <a href={`tel:${phone}`} className="inline-flex items-center gap-1.5 hover:text-blue-900">
-                  <Phone size={14} /> {phone}
-                </a>
-              )}
-              {detail && !detail.agent.isActive && <Pill tone="grey">Switched off</Pill>}
-              {detail && <span>{detail.savers.filter((s) => s.isActive).length} savers</span>}
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button aria-label="Day before" onClick={() => goDate(shiftDay(date, -1))} className="h-10 w-10 rounded-xl bg-white ring-1 ring-gray-200 hover:bg-gray-50 flex items-center justify-center text-blue-900">
-            <ChevronLeft size={18} />
-          </button>
-          <input type="date" value={date} max={today} onChange={(e) => e.target.value && goDate(e.target.value)} aria-label="Pick a day" className="h-10 rounded-xl bg-white ring-1 ring-gray-200 px-3 text-sm font-semibold text-blue-900" />
-          <button aria-label="Day after" disabled={isToday} onClick={() => goDate(shiftDay(date, 1))} className="h-10 w-10 rounded-xl bg-white ring-1 ring-gray-200 hover:bg-gray-50 flex items-center justify-center text-blue-900 disabled:opacity-40">
-            <ChevronRight size={18} />
-          </button>
-          {!isToday && (
-            <button onClick={() => goDate(today)} className="h-10 px-4 rounded-xl text-sm font-semibold text-blue-900 hover:bg-blue-50">Today</button>
-          )}
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title={name || '…'}
+        note={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Link href={`/dashboard/agents${isToday ? '' : `?date=${date}`}`} className="inline-flex items-center gap-1 font-semibold text-white hover:underline">
+              <ArrowLeft size={14} aria-hidden="true" /> Field agents
+            </Link>
+            {phone && (
+              <a href={`tel:${phone}`} className="inline-flex items-center gap-1.5 hover:text-white">
+                <Phone size={13} aria-hidden="true" /> {phone}
+              </a>
+            )}
+            {detail && <span>{detail.savers.filter((s) => s.isActive).length} savers</span>}
+            {detail && !detail.agent.isActive && <span className="font-semibold text-white">Switched off</span>}
+          </span>
+        }
+        actions={
+          <>
+            <button aria-label="Day before" onClick={() => goDate(shiftDay(date, -1))} className="flex h-[42px] w-[42px] items-center justify-center rounded-md border border-white/25 text-white hover:bg-white/10">
+              <ChevronLeft size={18} />
+            </button>
+            <input type="date" value={date} max={today} onChange={(e) => e.target.value && goDate(e.target.value)} aria-label="Pick a day" className="h-[42px] rounded-md border border-white/25 bg-white/[0.08] px-3 text-sm font-semibold text-white [color-scheme:dark]" />
+            <button aria-label="Day after" disabled={isToday} onClick={() => goDate(shiftDay(date, 1))} className="flex h-[42px] w-[42px] items-center justify-center rounded-md border border-white/25 text-white hover:bg-white/10 disabled:opacity-40">
+              <ChevronRight size={18} />
+            </button>
+            {!isToday && <HeaderButton kind="solid" onClick={() => goDate(today)}>Today</HeaderButton>}
+          </>
+        }
+      />
 
       <h2 className="text-lg font-bold text-blue-900 mb-3">{isToday ? 'Today, ' : ''}{longDay(date)}</h2>
       {dayErr && <ErrorBox>{dayErr}</ErrorBox>}

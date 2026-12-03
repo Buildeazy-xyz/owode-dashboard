@@ -2,6 +2,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { adminAPI } from '../../../lib/api'
+import { PageHeader, HeaderButton, HeaderSearch } from '../../../components/shell/PageHeader'
 
 export default function RecoveryPage() {
   const [defaults, setDefaults] = useState<any[]>([])
@@ -63,19 +64,15 @@ export default function RecoveryPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-blue-900">Default Recovery</h1>
-          <p className="text-gray-500 mt-1">{active.length} active defaults • {resolved.length} resolved</p>
-        </div>
-        <button
-          onClick={handleRunRecovery}
-          disabled={running}
-          className="bg-blue-800 text-white px-6 py-3 rounded-xl font-semibold hover:bg-blue-900 transition disabled:opacity-50"
-        >
-          {running ? 'Running...' : '⚡ Run Recovery Checks'}
-        </button>
-      </div>
+      <PageHeader
+        title="Default recovery"
+        note={`${active.length} active defaults, ${resolved.length} resolved`}
+        actions={
+          <HeaderButton kind="solid" onClick={handleRunRecovery} disabled={running}>
+            {running ? 'Running…' : 'Run recovery checks'}
+          </HeaderButton>
+        }
+      />
 
       {/* Summary */}
       <div className="grid grid-cols-4 gap-4 mb-6">

@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { adminAPI } from '@/lib/api'
+import { PageHeader, HeaderButton, HeaderSearch } from '../../../components/shell/PageHeader'
+import { Plus } from 'lucide-react'
 
 export default function GuaranteedAjoPage() {
   const [groups, setGroups] = useState<any[]>([])
@@ -89,22 +91,15 @@ export default function GuaranteedAjoPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-blue-900">
-            Guaranteed Ajo Groups
-          </h1>
-          <p className="text-gray-500 mt-1">
-            AI-backed savings with zero default risk
-          </p>
-        </div>
-        <button
-          onClick={() => { setShowCreate(v => !v); setFormError('') }}
-          className="bg-blue-800 text-white rounded-xl px-5 py-3 font-semibold hover:bg-blue-900 transition"
-        >
-          {showCreate ? 'Cancel' : '+ New Group'}
-        </button>
-      </div>
+      <PageHeader
+        title="Guaranteed Àjọ groups"
+        note="AI-backed savings with zero default risk"
+        actions={
+          <HeaderButton kind={showCreate ? 'outline' : 'solid'} onClick={() => { setShowCreate(v => !v); setFormError('') }}>
+            {showCreate ? 'Cancel' : <><Plus size={16} aria-hidden="true" /> New group</>}
+          </HeaderButton>
+        }
+      />
 
       {showCreate && (
         <div className="bg-white rounded-2xl p-6 mb-6 shadow-sm border border-gray-100">
