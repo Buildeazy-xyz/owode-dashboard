@@ -2,13 +2,26 @@
 // One agent's day on a map: where they started, the trail they walked,
 // every payment and "no payment" visit in order, and where they ended.
 // Loaded only in the browser (see next/dynamic in the agent page).
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { AgentDay } from '../../lib/field'
 import { clock, naira } from '../../lib/field'
 
 const OTA: [number, number] = [6.6804, 3.2356]
+
+// Satellite photos and place names from Esri (ArcGIS Location Platform). Needs ARCGIS_API_KEY on the OWODE server.
+const IMAGERY = 'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token='
+const LABELS = 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1/arcgis/imagery/labels/static/tile/{z}/{y}/{x}?token='
+const ESRI_CREDIT = 'Powered by <a href="https://www.esri.com">Esri</a> | Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+type View = 'satellite' | 'map'
+const savedView = (): View => {
+  try {
+    return localStorage.getItem('owode_map_view') === 'map' ? 'map' : 'satellite'
+  } catch {
+    return 'satellite'
+  }
+}
 
 const pin = (html: string, size = 28) =>
   L.divIcon({ html, className: 'owode-pin', iconSize: [size, size], iconAnchor: [size / 2, size / 2], popupAnchor: [0, -size / 2] })
@@ -18,19 +31,17 @@ const badge = (text: string, bg: string, fg: string, ring = '#fff', shape = '50%
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
-export default function DayMap({ data, focus, className }: { data: AgentDay; focus: number | null; className?: string }) {
+export default function DayMap({ data, focus, className, arcgisKey }: { data: AgentDay; focus: number | null; className?: string; arcgisKey?: string | null }) {
   const box = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const markers = useRef<Map<number, L.Marker>>(new Map())
+  const [view, setView] = useState<View>(savedView)
+  const satellite = !!arcgisKey && view === 'satellite'
 
   useEffect(() => {
     if (!box.current) return
     const m = L.map(box.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false })
     map.current = m
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m)
     m.on('focus', () => m.scrollWheelZoom.enable())
     m.on('blur', () => m.scrollWheelZoom.disable())
     return () => {
@@ -38,6 +49,25 @@ export default function DayMap({ data, focus, className }: { data: AgentDay; foc
       map.current = null
     }
   }, [])
+
+  // The picture underneath: satellite (with place names on top) or the street map.
+  useEffect(() => {
+    const m = map.current
+    if (!m) return
+    const base = satellite
+      ? L.layerGroup([
+          L.tileLayer(IMAGERY + encodeURIComponent(arcgisKey!), { maxZoom: 19, attribution: ESRI_CREDIT }),
+          L.tileLayer(LABELS + encodeURIComponent(arcgisKey!), { maxZoom: 19, tileSize: 512, zoomOffset: -1 }),
+        ])
+      : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        })
+    base.addTo(m)
+    return () => {
+      base.remove()
+    }
+  }, [satellite, arcgisKey])
 
   useEffect(() => {
     const m = map.current
@@ -103,5 +133,31 @@ export default function DayMap({ data, focus, className }: { data: AgentDay; foc
     }
   }, [focus])
 
-  return <div ref={box} className={className} aria-label={`Map of ${data.agent.name}'s day`} />
+  const pick = (v: View) => {
+    setView(v)
+    try {
+      localStorage.setItem('owode_map_view', v)
+    } catch {}
+  }
+
+  return (
+    <div className="relative">
+      <div ref={box} className={className} aria-label={`Map of ${data.agent.name}'s day`} />
+      {arcgisKey && (
+        <div role="group" aria-label="Map view" className="absolute top-3 right-3 z-[1000] flex overflow-hidden rounded-md bg-white shadow-md ring-1 ring-black/10">
+          {(['satellite', 'map'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => pick(v)}
+              className={`h-9 px-3.5 text-[13px] font-semibold transition ${view === v ? 'bg-[#1E3561] text-white' : 'text-[#2B3648] hover:bg-[#F2F4F8]'}`}
+            >
+              {v === 'satellite' ? 'Satellite' : 'Map'}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }

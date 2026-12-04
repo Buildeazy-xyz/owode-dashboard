@@ -43,6 +43,16 @@ function AgentView() {
   const [moving, setMoving] = useState<AgentDetail['savers'][number] | null>(null)
   const [toast, setToast] = useState('')
   const [allPayments, setAllPayments] = useState(false)
+  const [arcgisKey, setArcgisKey] = useState<string | null>(null)
+
+  // The satellite key comes from the OWODE server. Without it the map shows streets only.
+  useEffect(() => {
+    let live = true
+    field.mapConfig().then((c) => live && setArcgisKey(c.arcgisKey)).catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -118,7 +128,7 @@ function AgentView() {
       <h2 className="text-lg font-bold text-blue-900 mb-3">{isToday ? 'Today, ' : ''}{longDay(date)}</h2>
       {dayErr && <ErrorBox>{dayErr}</ErrorBox>}
       {!day && !dayErr && <Spinner label="Loading the day…" />}
-      {day && <DaySection day={day} isToday={isToday} focus={focus} onFocus={setFocus} asOf={dayState.at} />}
+      {day && <DaySection day={day} isToday={isToday} focus={focus} onFocus={setFocus} asOf={dayState.at} arcgisKey={arcgisKey} />}
 
       {detail && (
         <>
@@ -234,7 +244,7 @@ function AgentView() {
 }
 
 // ---------------- The day: map, selfie, timeline ----------------
-function DaySection({ day, isToday, focus, onFocus, asOf }: { day: AgentDay; isToday: boolean; focus: number | null; onFocus: (i: number) => void; asOf: number }) {
+function DaySection({ day, isToday, focus, onFocus, asOf, arcgisKey }: { day: AgentDay; isToday: boolean; focus: number | null; onFocus: (i: number) => void; asOf: number; arcgisKey: string | null }) {
   const sh = day.shift
   const payments = day.stops.filter((s) => s.kind === 'payment' && s.status !== 'VOIDED')
   const collected = payments.reduce((t, s) => t + (s.amount || 0), 0)
@@ -269,7 +279,7 @@ function DaySection({ day, isToday, focus, onFocus, asOf }: { day: AgentDay; isT
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start mb-10">
       <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden isolate">
         {hasPlaces ? (
-          <DayMap data={day} focus={focus} className="h-[520px] w-full" />
+          <DayMap data={day} focus={focus} arcgisKey={arcgisKey} className="h-[520px] w-full" />
         ) : (
           <div className="h-[520px] flex items-center justify-center">
             <Empty icon={<MapPinOff size={20} />} title="No locations for this day">The phone did not share a location. Location may have been switched off.</Empty>

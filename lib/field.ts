@@ -84,6 +84,7 @@ export const field = {
   agent: (id: string) => get<AgentDetail>(`/field/admin/agents/${id}`),
   agentDay: (id: string, date: string) => get<AgentDay>(`/field/admin/agents/${id}/day`, { date }),
   selfie: (shiftId: string) => get<{ mime: string; data: string }>(`/field/admin/shifts/${shiftId}/selfie`),
+  mapConfig: () => get<{ arcgisKey: string | null }>('/field/admin/map-config'),
   slip: (handoverId: string) => get<{ mime: string; data: string }>(`/field/admin/handovers/${handoverId}/slip`),
   addAgent: (fullName: string, phone: string) => post<{ id: string; name: string; phone: string; hadAccount: boolean }>('/field/admin/agents', { fullName, phone }),
   reviewHandover: (id: string, action: 'confirm' | 'reject', note?: string) => post<{ reference: string; status: string }>(`/field/admin/handovers/${id}/review`, { action, note }),
