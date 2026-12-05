@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
@@ -15,6 +15,11 @@ const DayMap = dynamic(() => import('../../../../components/field/DayMap'), {
   ssr: false,
   loading: () => <div className="h-[520px] w-full animate-pulse bg-gray-100" />,
 })
+const GoogleDayMap = dynamic(() => import('../../../../components/field/GoogleDayMap'), {
+  ssr: false,
+  loading: () => <div className="h-[520px] w-full animate-pulse bg-gray-100" />,
+})
+type MapKeys = { google: string | null; arcgis: string | null; googleFailed: boolean }
 
 const okDate = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
 const FREQ: Record<string, string> = { daily: 'daily', weekly: 'weekly', monthly: 'monthly' }
@@ -43,16 +48,20 @@ function AgentView() {
   const [moving, setMoving] = useState<AgentDetail['savers'][number] | null>(null)
   const [toast, setToast] = useState('')
   const [allPayments, setAllPayments] = useState(false)
-  const [arcgisKey, setArcgisKey] = useState<string | null>(null)
+  const [mapKeys, setMapKeys] = useState<MapKeys>({ google: null, arcgis: null, googleFailed: false })
 
-  // The satellite key comes from the OWODE server. Without it the map shows streets only.
+  // Map keys come from the OWODE server. Google Maps when its key is set and accepted;
+  // otherwise the plain street map, so the page never goes blank.
   useEffect(() => {
     let live = true
-    field.mapConfig().then((c) => live && setArcgisKey(c.arcgisKey)).catch(() => {})
+    field.mapConfig()
+      .then((c) => live && setMapKeys((k) => ({ ...k, google: c.googleMapsKey ?? null, arcgis: c.arcgisKey ?? null })))
+      .catch(() => {})
     return () => {
       live = false
     }
   }, [])
+  const onGoogleFail = useCallback(() => setMapKeys((k) => ({ ...k, googleFailed: true })), [])
 
   useEffect(() => {
     let live = true
@@ -128,7 +137,7 @@ function AgentView() {
       <h2 className="text-lg font-bold text-blue-900 mb-3">{isToday ? 'Today, ' : ''}{longDay(date)}</h2>
       {dayErr && <ErrorBox>{dayErr}</ErrorBox>}
       {!day && !dayErr && <Spinner label="Loading the day…" />}
-      {day && <DaySection day={day} isToday={isToday} focus={focus} onFocus={setFocus} asOf={dayState.at} arcgisKey={arcgisKey} />}
+      {day && <DaySection day={day} isToday={isToday} focus={focus} onFocus={setFocus} asOf={dayState.at} mapKeys={mapKeys} onGoogleFail={onGoogleFail} />}
 
       {detail && (
         <>
@@ -244,7 +253,7 @@ function AgentView() {
 }
 
 // ---------------- The day: map, selfie, timeline ----------------
-function DaySection({ day, isToday, focus, onFocus, asOf, arcgisKey }: { day: AgentDay; isToday: boolean; focus: number | null; onFocus: (i: number) => void; asOf: number; arcgisKey: string | null }) {
+function DaySection({ day, isToday, focus, onFocus, asOf, mapKeys, onGoogleFail }: { day: AgentDay; isToday: boolean; focus: number | null; onFocus: (i: number) => void; asOf: number; mapKeys: MapKeys; onGoogleFail: () => void }) {
   const sh = day.shift
   const payments = day.stops.filter((s) => s.kind === 'payment' && s.status !== 'VOIDED')
   const collected = payments.reduce((t, s) => t + (s.amount || 0), 0)
@@ -279,7 +288,11 @@ function DaySection({ day, isToday, focus, onFocus, asOf, arcgisKey }: { day: Ag
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start mb-10">
       <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden isolate">
         {hasPlaces ? (
-          <DayMap data={day} focus={focus} arcgisKey={arcgisKey} className="h-[520px] w-full" />
+          mapKeys.google && !mapKeys.googleFailed ? (
+            <GoogleDayMap data={day} focus={focus} apiKey={mapKeys.google} onFail={onGoogleFail} className="h-[520px] w-full" />
+          ) : (
+            <DayMap data={day} focus={focus} arcgisKey={mapKeys.arcgis} className="h-[520px] w-full" />
+          )
         ) : (
           <div className="h-[520px] flex items-center justify-center">
             <Empty icon={<MapPinOff size={20} />} title="No locations for this day">The phone did not share a location. Location may have been switched off.</Empty>
@@ -292,6 +305,9 @@ function DaySection({ day, isToday, focus, onFocus, asOf, arcgisKey }: { day: Ag
           <Legend swatch={<span className="h-4 w-4 rounded-full bg-red-100 ring-2 ring-red-600" />}>Disputed</Legend>
           <Legend swatch={<span className="h-4 w-4 rounded bg-blue-950 text-amber-400 text-[9px] font-bold flex items-center justify-center">E</span>}>End</Legend>
           <Legend swatch={<span className="h-1 w-6 rounded bg-blue-900" />}>Trail</Legend>
+          {mapKeys.google && mapKeys.googleFailed && (
+            <span className="font-semibold text-red-600">Google Maps refused the key, so this is the street map. Check the key’s website and billing settings.</span>
+          )}
           <span className="ml-auto text-gray-400">
             {day.trail.length ? `${day.trail.length} trail points` : sh ? 'No trail recorded' : ''}
             {isToday && sh?.trackingOn && !sh.endedAt ? ' · recording' : ''}
