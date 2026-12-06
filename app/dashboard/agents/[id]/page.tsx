@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, ChevronLeft, ChevronRight, Phone, MapPinOff, Footprints, Users, Receipt, Landmark, CircleCheck, ArrowRightLeft } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Phone, MapPinOff, Footprints, Users, Receipt, Landmark, CircleCheck, ArrowRightLeft, Power } from 'lucide-react'
 import {
   field, AgentDay, AgentDetail, OverviewAgent,
   naira, lagosDay, shiftDay, clock, dateAndTime, shortDate, longDay, hoursText, mapLink, problem,
@@ -46,6 +46,7 @@ function AgentView() {
   const [dayState, setDayState] = useState<{ key: string; data: AgentDay | null; err: string; at: number }>({ key: '', data: null, err: '', at: 0 })
   const [focusState, setFocusState] = useState<{ key: string; i: number | null }>({ key: '', i: null })
   const [moving, setMoving] = useState<AgentDetail['savers'][number] | null>(null)
+  const [switching, setSwitching] = useState(false)
   const [toast, setToast] = useState('')
   const [allPayments, setAllPayments] = useState(false)
   const [mapKeys, setMapKeys] = useState<MapKeys>({ google: null, arcgis: null, googleFailed: false })
@@ -130,6 +131,11 @@ function AgentView() {
               <ChevronRight size={18} />
             </button>
             {!isToday && <HeaderButton kind="solid" onClick={() => goDate(today)}>Today</HeaderButton>}
+            {detail && (
+              <HeaderButton onClick={() => setSwitching(true)}>
+                <Power size={16} aria-hidden="true" /> {detail.agent.isActive ? 'Switch off' : 'Switch on'}
+              </HeaderButton>
+            )}
           </>
         }
       />
@@ -240,6 +246,19 @@ function AgentView() {
             setToast(m)
             setTimeout(() => setToast(''), 3500)
             setTick((t) => t + 1)
+          }}
+        />
+      )}
+      {switching && detail && (
+        <SwitchAgent
+          detail={detail}
+          onClose={() => setSwitching(false)}
+          onDone={(m) => {
+            setSwitching(false)
+            setToast(m)
+            setTimeout(() => setToast(''), 5000)
+            setTick((t) => t + 1)
+            window.dispatchEvent(new Event('owode:badges'))
           }}
         />
       )}
@@ -462,6 +481,50 @@ function SaversTable({ detail, onMove }: { detail: AgentDetail; onMove: (s: Agen
         </tbody>
       </table>
     </div>
+  )
+}
+
+// Switch an agent off (left OWODE, lost their phone) or back on. Nothing is deleted.
+function SwitchAgent({ detail, onClose, onDone }: { detail: AgentDetail; onClose: () => void; onDone: (m: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const off = detail.agent.isActive
+  const first = detail.agent.fullName.split(' ')[0]
+  const savers = detail.savers.filter((s) => s.isActive).length
+  const go = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      const r = await field.setAgentActive(detail.agent.id, !off)
+      onDone(
+        r.isActive
+          ? `${first} is switched on and can sign in again`
+          : `${first} is switched off.${r.cashInHand > 0 ? ` They still hold ${naira(r.cashInHand)} in cash — get it handed in.` : ''}${r.savers ? ` Move their ${r.savers} saver${r.savers === 1 ? '' : 's'} to another agent.` : ''}`,
+      )
+    } catch (e) {
+      setErr(problem(e))
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title={off ? `Switch off ${detail.agent.fullName}?` : `Switch ${detail.agent.fullName} back on?`} onClose={onClose}>
+      <div className="space-y-4 text-sm text-gray-700">
+        {off ? (
+          <>
+            <p>{first} won’t be able to sign in to Owodeexpress or record payments, visits or hand-ins until you switch them back on. App notifications to them stop.</p>
+            <p>Nothing is deleted: their {savers} saver{savers === 1 ? '' : 's'}, payments and hand-ins stay as they are. Use <b>Move</b> on each saver to give them to another agent, and get any cash {first} holds handed in.</p>
+          </>
+        ) : (
+          <p>{first} will be able to sign in and record payments again. Savers you moved away stay with their new agent.</p>
+        )}
+        {err && <ErrorBox>{err}</ErrorBox>}
+        <div className="flex gap-3">
+          <Btn kind="ghost" onClick={onClose}>Cancel</Btn>
+          <div className="flex-1" />
+          <Btn kind={off ? 'red' : 'primary'} busy={busy} onClick={go}>{off ? 'Switch off' : 'Switch on'}</Btn>
+        </div>
+      </div>
+    </Modal>
   )
 }
 

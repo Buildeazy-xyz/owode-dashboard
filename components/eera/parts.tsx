@@ -28,6 +28,7 @@ export function EeraNote({ no, role }: { no: string; role: string }) {
         <Image src="/eera-mark.png" alt="" width={18} height={18} />
       </span>
       ÈÈRÀ {no} · {role}
+      <span className="text-[#7F91B8]">· Powered by Fadaka</span>
     </span>
   )
 }

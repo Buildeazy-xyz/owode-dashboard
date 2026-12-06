@@ -92,6 +92,7 @@ export const field = {
     post<{ reference: string; status: string; awaitingSecond: boolean }>(`/field/admin/withdrawals/${id}/review`, { action, reason }),
   resolveDispute: (id: string, action: 'keep' | 'void', note: string) => post<{ reference: string; status: string }>(`/field/admin/collections/${id}/resolve`, { action, note }),
   moveSaver: (saverId: string, agentId: string) => post<{ saverId: string; agent: string }>(`/field/admin/savers/${saverId}/move`, { agentId }),
+  setAgentActive: (agentId: string, active: boolean) => post<{ id: string; name: string; isActive: boolean; changed: boolean; cashInHand: number; savers: number }>(`/field/admin/agents/${agentId}/active`, { active }),
 }
 
 // ---------- formatting (always Lagos time) ----------
