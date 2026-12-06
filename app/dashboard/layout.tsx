@@ -5,13 +5,14 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutGrid, ArrowLeftRight, TriangleAlert, Users, IdCard, Repeat, ShieldCheck, SquareCheck, Target, MapPin,
-  Bell, LogOut, X, CircleCheck, Loader2, type LucideIcon,
+  Bell, LogOut, X, CircleCheck, Loader2, Gauge, Route, Landmark, TrendingUp, Scale, ShieldAlert, Inbox, type LucideIcon,
 } from 'lucide-react'
 import { adminAPI } from '../../lib/api'
 import { field } from '../../lib/field'
+import { eera } from '../../lib/eera'
 import { serif } from '../../lib/fonts'
 
-type Item = { href: string; label: string; icon: LucideIcon; badge?: 'kyc' | 'approvals' | 'field' }
+type Item = { href: string; label: string; icon: LucideIcon; badge?: 'kyc' | 'approvals' | 'field' | 'eera' }
 const GROUPS: { label?: string; items: Item[] }[] = [
   { items: [{ href: '/dashboard', label: 'Overview', icon: LayoutGrid }] },
   { label: 'Money', items: [
@@ -29,6 +30,16 @@ const GROUPS: { label?: string; items: Item[] }[] = [
     { href: '/dashboard/savings', label: 'Savings goals', icon: Target },
   ] },
   { label: 'Field', items: [{ href: '/dashboard/agents', label: 'Field agents', icon: MapPin, badge: 'field' }] },
+  // ÈÈRÀ: Fadaka's AI workforce, on OWODE's live records (through the OWODE server).
+  { label: 'ÈÈRÀ', items: [
+    { href: '/dashboard/eera/exec', label: 'Executive', icon: Gauge },
+    { href: '/dashboard/eera/field', label: 'Field', icon: Route },
+    { href: '/dashboard/eera/finance', label: 'Finance', icon: Landmark },
+    { href: '/dashboard/eera/growth', label: 'Growth', icon: TrendingUp },
+    { href: '/dashboard/eera/compliance', label: 'Compliance', icon: Scale },
+    { href: '/dashboard/eera/security', label: 'Security', icon: ShieldAlert },
+    { href: '/dashboard/eera/approvals', label: 'Approvals', icon: Inbox, badge: 'eera' },
+  ] },
 ]
 
 const TEMPLATES = [
@@ -55,7 +66,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, [savedUser])
   const today = useSyncExternalStore(noSubscribe, lagosDayOfMonth, () => 0)
-  const [badges, setBadges] = useState<{ kyc: number; approvals: number; field: number }>({ kyc: 0, approvals: 0, field: 0 })
+  const [badges, setBadges] = useState<{ kyc: number; approvals: number; field: number; eera: number }>({ kyc: 0, approvals: 0, field: 0, eera: 0 })
   const [showNotify, setShowNotify] = useState(false)
   const [notifyTitle, setNotifyTitle] = useState('')
   const [notifyBody, setNotifyBody] = useState('')
@@ -73,6 +84,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     adminAPI.getKYCPending().then((r) => setBadges((b) => ({ ...b, kyc: (r.data?.data || []).length }))).catch(() => {})
     adminAPI.getPendingAjo().then((r) => setBadges((b) => ({ ...b, approvals: (r.data?.data || []).length }))).catch(() => {})
     field.overview().then((o) => setBadges((b) => ({ ...b, field: o.totals.handInsWaiting + o.totals.withdrawalsWaiting + o.totals.disputes }))).catch(() => {})
+    eera.approvals('pending').then((i) => setBadges((b) => ({ ...b, eera: i.counts.pending }))).catch(() => {})
   }, [])
   useEffect(() => {
     if (!user) return
