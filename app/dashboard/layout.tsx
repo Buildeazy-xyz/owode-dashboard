@@ -83,7 +83,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const loadBadges = useCallback(() => {
     adminAPI.getKYCPending().then((r) => setBadges((b) => ({ ...b, kyc: (r.data?.data || []).length }))).catch(() => {})
     adminAPI.getPendingAjo().then((r) => setBadges((b) => ({ ...b, approvals: (r.data?.data || []).length }))).catch(() => {})
-    field.overview().then((o) => setBadges((b) => ({ ...b, field: o.totals.handInsWaiting + o.totals.withdrawalsWaiting + o.totals.disputes }))).catch(() => {})
+    field.overview().then((o) => setBadges((b) => ({ ...b, field: o.totals.handInsWaiting + o.totals.withdrawalsWaiting + o.totals.disputes + (o.totals.cardsWaiting || 0) }))).catch(() => {})
     eera.approvals('pending').then((i) => setBadges((b) => ({ ...b, eera: i.counts.pending }))).catch(() => {})
   }, [])
   useEffect(() => {

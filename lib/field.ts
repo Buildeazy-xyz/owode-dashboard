@@ -40,11 +40,17 @@ export type Dispute = {
 }
 export type Overview = {
   twoAdmins: boolean
-  totals: { agents: number; savers: number; todayTotal: number; cashInHand: number; handInsWaiting: number; withdrawalsWaiting: number; disputes: number }
+  totals: { agents: number; savers: number; todayTotal: number; cashInHand: number; handInsWaiting: number; withdrawalsWaiting: number; disputes: number; cardsWaiting?: number }
   agents: OverviewAgent[]
   handovers: Handover[]
   withdrawals: Withdrawal[]
   disputes: Dispute[]
+  cards?: PaperCard[]
+}
+// A saver's paper Ajọ card an agent snapped and sent: payments are added only when you approve.
+export type PaperCard = {
+  id: string; reference: string; saverId: string; agentId: string; saver?: string; agent?: string
+  payments: number; perPayment: number; total: number; firstDate: string; lastDate: string; note: string | null; at: string
 }
 
 export type Stop = {
@@ -73,6 +79,7 @@ export type AgentDetail = {
   collections: { id: string; reference: string; saver?: string; amount: number; method: string; status: string; at: string; latitude: number | null; longitude: number | null; handedIn: boolean }[]
   visits: { saver?: string; reason: string; note: string | null; at: string; latitude: number | null; longitude: number | null }[]
   handovers: { id: string; reference: string; expectedAmount: number; declaredAmount: number; collectionCount: number; status: string; reviewNote: string | null; createdAt: string }[]
+  fixes?: { saver?: string; field: 'name' | 'phone'; oldValue: string | null; newValue: string; at: string }[]
 }
 
 const get = async <T,>(url: string, params?: Record<string, string>) => (await api.get(url, { params })).data.data as T
@@ -92,6 +99,8 @@ export const field = {
     post<{ reference: string; status: string; awaitingSecond: boolean }>(`/field/admin/withdrawals/${id}/review`, { action, reason }),
   resolveDispute: (id: string, action: 'keep' | 'void', note: string) => post<{ reference: string; status: string }>(`/field/admin/collections/${id}/resolve`, { action, note }),
   moveSaver: (saverId: string, agentId: string) => post<{ saverId: string; agent: string }>(`/field/admin/savers/${saverId}/move`, { agentId }),
+  cardPhoto: (id: string) => get<{ mime: string; data: string }>(`/field/admin/cards/${id}/photo`),
+  reviewCard: (id: string, action: 'approve' | 'reject', note?: string) => post<{ reference: string; status: string; payments: number; total: number }>(`/field/admin/cards/${id}/review`, { action, note }),
   setAgentActive: (agentId: string, active: boolean) => post<{ id: string; name: string; isActive: boolean; changed: boolean; cashInHand: number; savers: number }>(`/field/admin/agents/${agentId}/active`, { active }),
 }
 

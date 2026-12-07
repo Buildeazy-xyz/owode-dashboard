@@ -4,17 +4,17 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ChevronLeft, ChevronRight, ChevronRight as Go, UserPlus, MapPin, Banknote, Landmark, MessageSquareWarning,
-  Users, RefreshCw, Footprints, CircleCheck,
+  Users, RefreshCw, Footprints, CircleCheck, IdCard,
 } from 'lucide-react'
 import {
-  field, Overview, DayBoard, DayRow, Handover, Withdrawal, Dispute,
+  field, Overview, DayBoard, DayRow, Handover, Withdrawal, Dispute, PaperCard,
   naira, lagosDay, shiftDay, clock, dateAndTime, shortDate, longDay, daysSince, hoursText, mapLink, problem, me,
 } from '../../../lib/field'
 import { Pill, Avatar, Modal, CopyText, ErrorBox, Empty, Spinner, Photo, Btn, inputCls } from '../../../components/field/ui'
 import { PageHeader, HeaderButton } from '../../../components/shell/PageHeader'
 
-type Tab = 'day' | 'handins' | 'withdrawals' | 'disputes' | 'agents'
-const TABS: Tab[] = ['day', 'handins', 'withdrawals', 'disputes', 'agents']
+type Tab = 'day' | 'handins' | 'withdrawals' | 'disputes' | 'cards' | 'agents'
+const TABS: Tab[] = ['day', 'handins', 'withdrawals', 'disputes', 'cards', 'agents']
 const okDate = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
 
 export default function FieldAgentsPage() {
@@ -100,6 +100,7 @@ function FieldAgents() {
     { key: 'handins', label: 'Hand-ins', count: counts?.handInsWaiting, icon: <Landmark size={16} /> },
     { key: 'withdrawals', label: 'Withdrawals', count: counts?.withdrawalsWaiting, icon: <Banknote size={16} /> },
     { key: 'disputes', label: 'Disputes', count: counts?.disputes, icon: <MessageSquareWarning size={16} /> },
+    { key: 'cards', label: 'Paper cards', count: counts?.cardsWaiting, icon: <IdCard size={16} /> },
     { key: 'agents', label: 'All agents', icon: <Users size={16} /> },
   ]
 
@@ -152,6 +153,7 @@ function FieldAgents() {
       {tab === 'handins' && ov && <HandinsTab list={ov.handovers} onDone={done} />}
       {tab === 'withdrawals' && ov && <WithdrawalsTab list={ov.withdrawals} twoAdmins={ov.twoAdmins} onDone={done} />}
       {tab === 'disputes' && ov && <DisputesTab list={ov.disputes} onDone={done} />}
+      {tab === 'cards' && ov && <CardsTab list={ov.cards || []} onDone={done} />}
       {tab === 'agents' && ov && <AgentsTab ov={ov} onAdd={() => setAdding(true)} />}
       {tab !== 'day' && !ov && !ovErr && <Spinner />}
 
@@ -447,6 +449,87 @@ function HandinsTab({ list, onDone }: { list: Handover[]; onDone: (m: string) =>
             </p>
           ) : (
             <p className="text-sm text-gray-600">The {act.h.collectionCount} payments go back into {act.h.agent}&apos;s cash in hand, and they are told why.</p>
+          )}
+        </ActionModal>
+      )}
+    </div>
+  )
+}
+
+// ---------------- Paper cards ----------------
+const cardDay = (k: string) => new Date(k + 'T12:00:00+01:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' })
+function CardsTab({ list, onDone }: { list: PaperCard[]; onDone: (m: string) => void }) {
+  const [view, setView] = useState<PaperCard | null>(null)
+  const [act, setAct] = useState<{ c: PaperCard; action: 'approve' | 'reject' } | null>(null)
+  if (!list.length)
+    return (
+      <Card>
+        <Empty icon={<IdCard size={20} />} title="No paper cards waiting">When an agent snaps a saver’s paper Ajọ card in Owodeexpress, it shows here. The payments are added only after you approve.</Empty>
+      </Card>
+    )
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-gray-500">Count the marks on the card in the photo. Approve only if the number of payments, the amount and the last date match the card.</p>
+      {list.map((c) => (
+        <Card key={c.id}>
+          <div className="p-5 flex flex-wrap gap-6 items-start">
+            <button onClick={() => setView(c)} className="group relative h-28 w-24 shrink-0 overflow-hidden rounded-xl ring-1 ring-gray-200" aria-label="View card photo">
+              <Photo load={() => field.cardPhoto(c.id)} alt={`Paper card ${c.reference}`} className="h-full w-full" />
+              <span className="absolute inset-x-0 bottom-0 bg-blue-950/80 text-white text-[11px] font-semibold py-1 text-center group-hover:bg-blue-900">View card</span>
+            </button>
+            <div className="flex-1 min-w-56">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="font-bold text-gray-900">{c.saver ?? 'Saver'}</p>
+                <span className="text-xs font-mono text-gray-500">{c.reference}</span>
+              </div>
+              <p className="text-sm text-gray-500 mt-0.5">From {c.agent ?? 'the agent'} · sent {dateAndTime(c.at)}</p>
+              <p className="text-sm text-gray-700 mt-2">{c.payments === 1 ? cardDay(c.lastDate) : `${cardDay(c.firstDate)} to ${cardDay(c.lastDate)}`}</p>
+              {c.note && <p className="text-sm text-gray-500 mt-1">“{c.note}”</p>}
+            </div>
+            <dl className="grid grid-cols-3 gap-x-6 gap-y-1 text-right">
+              <dt className="text-xs text-gray-500">Payments</dt>
+              <dt className="text-xs text-gray-500">Each</dt>
+              <dt className="text-xs text-gray-500">Total</dt>
+              <dd className="font-semibold tabular-nums text-gray-900">{c.payments}</dd>
+              <dd className="font-semibold tabular-nums text-gray-900">{naira(c.perPayment)}</dd>
+              <dd className="font-bold tabular-nums text-blue-900">{naira(c.total)}</dd>
+            </dl>
+          </div>
+          <div className="px-5 py-3 bg-gray-50/70 border-t border-gray-100 flex gap-3 justify-end">
+            <Btn kind="danger" onClick={() => setAct({ c, action: 'reject' })}>Reject</Btn>
+            <Btn kind="good" onClick={() => setAct({ c, action: 'approve' })}>Approve card</Btn>
+          </div>
+        </Card>
+      ))}
+
+      {view && (
+        <Modal title={`Paper card · ${view.reference}`} onClose={() => setView(null)} wide>
+          <Photo load={() => field.cardPhoto(view.id)} alt={`Paper card ${view.reference}`} className="w-full max-h-[70vh] !object-contain rounded-xl bg-gray-50" />
+          <p className="text-sm text-gray-600 mt-3">
+            {view.agent} says this card has {view.payments} payments of {naira(view.perPayment)}, the last on {cardDay(view.lastDate)}.
+          </p>
+        </Modal>
+      )}
+      {act && (
+        <ActionModal
+          title={act.action === 'approve' ? 'Approve this paper card?' : 'Reject this paper card?'}
+          noteLabel={act.action === 'approve' ? 'Note' : 'Why is it rejected?'}
+          noteRequired={act.action === 'reject'}
+          confirm={act.action === 'approve' ? `Add ${act.c.payments} payments` : 'Reject card'}
+          kind={act.action === 'approve' ? 'good' : 'danger'}
+          onClose={() => setAct(null)}
+          run={async (note) => {
+            const r = await field.reviewCard(act.c.id, act.action, note || undefined)
+            setAct(null)
+            onDone(r.status === 'APPROVED' ? `${r.payments} payments (${naira(r.total)}) added for ${act.c.saver ?? 'the saver'}` : `Card ${r.reference} rejected. ${act.c.agent ?? 'The agent'} can snap it again.`)
+          }}
+        >
+          {act.action === 'approve' ? (
+            <p className="text-sm text-gray-600">
+              {`${act.c.payments} payments of ${naira(act.c.perPayment)} (${naira(act.c.total)}) are added to ${act.c.saver ?? 'the saver'}'s Ajọ, dated ${act.c.payments === 1 ? cardDay(act.c.lastDate) : `${cardDay(act.c.firstDate)} to ${cardDay(act.c.lastDate)}`}. They are not cash the agent holds.`}
+            </p>
+          ) : (
+            <p className="text-sm text-gray-600">Nothing is added. {act.c.agent ?? 'The agent'} sees your reason and can send the card again.</p>
           )}
         </ActionModal>
       )}

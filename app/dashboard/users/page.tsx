@@ -224,7 +224,7 @@ function UsersView() {
                         <span className="min-w-0">
                           <span className="block font-semibold">{u.fullName}</span>
                           <span className="mt-0.5 block text-xs text-[#5E6A80]">
-                            {u.phone}
+                            {String(u.phone || '').startsWith('nophone:') ? 'No phone yet' : u.phone}
                             {ROLE[u.role] ? ` · ${ROLE[u.role]}` : ''}
                           </span>
                         </span>
@@ -300,7 +300,7 @@ function UsersView() {
               <span className={`${serif.className} flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0F1E3D] text-2xl text-white`}>{selected.fullName.charAt(0)}</span>
               <div className="min-w-0 flex-1">
                 <h2 className={`${serif.className} text-2xl font-medium`}>{selected.fullName}</h2>
-                <p className="text-sm text-[#5E6A80]">{selected.phone}</p>
+                <p className="text-sm text-[#5E6A80]">{String(selected.phone || '').startsWith('nophone:') ? 'No phone yet' : selected.phone}</p>
               </div>
               <button onClick={() => setSelectedId(null)} aria-label="Close" className="-mt-1 -mr-2 rounded-md p-2 text-[#5E6A80] hover:bg-[#F2F4F8]">
                 <X size={18} />

@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, ChevronLeft, ChevronRight, Phone, MapPinOff, Footprints, Users, Receipt, Landmark, CircleCheck, ArrowRightLeft, Power } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Phone, MapPinOff, Footprints, Users, Receipt, Landmark, CircleCheck, ArrowRightLeft, Power, PencilLine } from 'lucide-react'
 import {
   field, AgentDay, AgentDetail, OverviewAgent,
   naira, lagosDay, shiftDay, clock, dateAndTime, shortDate, longDay, hoursText, mapLink, problem,
@@ -177,7 +177,7 @@ function AgentView() {
                             <td className="px-5 py-3 text-gray-700 whitespace-nowrap">{dateAndTime(c.at)}<span className="block text-xs font-mono text-gray-400">{c.reference}</span></td>
                             <td className="px-4 py-3 font-medium text-gray-900">{c.saver}</td>
                             <td className="px-4 py-3 text-right font-semibold tabular-nums">{naira(c.amount)}</td>
-                            <td className="px-4 py-3 text-gray-700">{c.method === 'bank_transfer' ? 'Bank transfer' : 'Cash'}</td>
+                            <td className="px-4 py-3 text-gray-700">{c.method === 'bank_transfer' ? 'Bank transfer' : c.method === 'card' ? 'Paper card' : 'Cash'}</td>
                             <td className="px-4 py-3">
                               {c.status === 'DISPUTED' ? <Pill tone="red">Disputed</Pill> : c.status === 'VOIDED' ? <Pill tone="grey">Voided</Pill> : <Pill tone="green">Recorded</Pill>}
                             </td>
@@ -197,6 +197,33 @@ function AgentView() {
               </>
             )}
           </Section>
+
+          {!!detail.fixes?.length && (
+            <Section icon={<PencilLine size={18} />} title="Names and phones fixed" note="Corrections this agent made to their savers. The old value is kept here.">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-gray-500 bg-gray-50/70">
+                      <th className="px-5 py-3 font-semibold">When</th>
+                      <th className="px-4 py-3 font-semibold">What</th>
+                      <th className="px-4 py-3 font-semibold">Was</th>
+                      <th className="px-4 py-3 font-semibold">Now</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {detail.fixes.map((f, i) => (
+                      <tr key={i}>
+                        <td className="px-5 py-3 whitespace-nowrap text-gray-700">{dateAndTime(f.at)}</td>
+                        <td className="px-4 py-3 text-gray-700">{f.field === 'phone' ? 'Phone added' : 'Name'}</td>
+                        <td className="px-4 py-3 text-gray-500">{f.oldValue || <span className="text-gray-400">None</span>}</td>
+                        <td className="px-4 py-3 font-medium text-gray-900">{f.newValue}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Section>
+          )}
 
           <Section icon={<Landmark size={18} />} title="Hand-ins" note="Cash this agent paid into OWODE's bank account.">
             {detail.handovers.length === 0 ? (
@@ -452,7 +479,7 @@ function SaversTable({ detail, onMove }: { detail: AgentDetail; onMove: (s: Agen
             <tr key={s.id} className={s.isActive ? '' : 'opacity-50'}>
               <td className="px-5 py-3">
                 <p className="font-semibold text-gray-900">{s.name}</p>
-                <p className="text-xs text-gray-500">{s.phone}</p>
+                <p className="text-xs text-gray-500">{s.phone || 'No phone yet'}</p>
               </td>
               <td className="px-4 py-3 text-gray-700 whitespace-nowrap">{naira(s.planAmount)} {FREQ[s.frequency] ?? s.frequency}</td>
               <td className="px-4 py-3 text-gray-700">{s.area || '—'}</td>
