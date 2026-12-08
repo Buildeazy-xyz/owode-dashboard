@@ -47,10 +47,26 @@ export type Overview = {
   disputes: Dispute[]
   cards?: PaperCard[]
 }
-// A saver's paper Ajọ card an agent snapped and sent: payments are added only when you approve.
+// What a saver already paid on a paper Ajọ card, typed by their agent (older app builds sent a photo of the
+// card instead): payments are added only when you approve.
 export type PaperCard = {
   id: string; reference: string; saverId: string; agentId: string; saver?: string; agent?: string
   payments: number; perPayment: number; total: number; firstDate: string; lastDate: string; note: string | null; at: string
+  hasPhoto?: boolean
+}
+
+// OLCB: the OWODE Local Contributors Database, every Owodeexpress contributor with their photo.
+export type OlcbRow = {
+  id: string; name: string; phone: string; noPhone: boolean
+  occupation: string | null; address: string | null; area: string | null
+  agent: string | null; agentId: string; planAmount: number; frequency: string; isActive: boolean; joined: string
+  hasPhoto: boolean; photoAt: string | null
+}
+export type Olcb = {
+  total: number; page: number; pages: number
+  counts: { contributors: number; withPhoto: number; noPhoto: number }
+  agents: { id: string; name: string }[]
+  contributors: OlcbRow[]
 }
 
 export type Stop = {
@@ -101,6 +117,9 @@ export const field = {
   moveSaver: (saverId: string, agentId: string) => post<{ saverId: string; agent: string }>(`/field/admin/savers/${saverId}/move`, { agentId }),
   cardPhoto: (id: string) => get<{ mime: string; data: string }>(`/field/admin/cards/${id}/photo`),
   reviewCard: (id: string, action: 'approve' | 'reject', note?: string) => post<{ reference: string; status: string; payments: number; total: number }>(`/field/admin/cards/${id}/review`, { action, note }),
+  olcb: (params: { q?: string; agent?: string; photo?: '' | 'yes' | 'no'; page?: number }) =>
+    get<Olcb>('/field/admin/olcb', Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, String(v)]))),
+  saverPhoto: (saverId: string) => get<{ mime: string; data: string; at: string }>(`/field/admin/savers/${saverId}/photo`),
   setAgentActive: (agentId: string, active: boolean) => post<{ id: string; name: string; isActive: boolean; changed: boolean; cashInHand: number; savers: number }>(`/field/admin/agents/${agentId}/active`, { active }),
 }
 

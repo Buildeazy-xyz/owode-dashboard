@@ -464,19 +464,21 @@ function CardsTab({ list, onDone }: { list: PaperCard[]; onDone: (m: string) => 
   if (!list.length)
     return (
       <Card>
-        <Empty icon={<IdCard size={20} />} title="No paper cards waiting">When an agent snaps a saver’s paper Ajọ card in Owodeexpress, it shows here. The payments are added only after you approve.</Empty>
+        <Empty icon={<IdCard size={20} />} title="No paper cards waiting">When an agent types what a saver already paid on a paper Ajọ card in Owodeexpress, it shows here. The payments are added only after you approve.</Empty>
       </Card>
     )
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-500">Count the marks on the card in the photo. Approve only if the number of payments, the amount and the last date match the card.</p>
+      <p className="text-sm text-gray-500">The agent typed how long each saver has paid. Check it with the saver or their card before you approve: the number of payments, the amount and the last date.</p>
       {list.map((c) => (
         <Card key={c.id}>
           <div className="p-5 flex flex-wrap gap-6 items-start">
-            <button onClick={() => setView(c)} className="group relative h-28 w-24 shrink-0 overflow-hidden rounded-xl ring-1 ring-gray-200" aria-label="View card photo">
-              <Photo load={() => field.cardPhoto(c.id)} alt={`Paper card ${c.reference}`} className="h-full w-full" />
-              <span className="absolute inset-x-0 bottom-0 bg-blue-950/80 text-white text-[11px] font-semibold py-1 text-center group-hover:bg-blue-900">View card</span>
-            </button>
+            {c.hasPhoto !== false ? (
+              <button onClick={() => setView(c)} className="group relative h-28 w-24 shrink-0 overflow-hidden rounded-xl ring-1 ring-gray-200" aria-label="View card photo">
+                <Photo load={() => field.cardPhoto(c.id)} alt={`Paper card ${c.reference}`} className="h-full w-full" />
+                <span className="absolute inset-x-0 bottom-0 bg-blue-950/80 text-white text-[11px] font-semibold py-1 text-center group-hover:bg-blue-900">View card</span>
+              </button>
+            ) : null}
             <div className="flex-1 min-w-56">
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-bold text-gray-900">{c.saver ?? 'Saver'}</p>
@@ -521,7 +523,7 @@ function CardsTab({ list, onDone }: { list: PaperCard[]; onDone: (m: string) => 
           run={async (note) => {
             const r = await field.reviewCard(act.c.id, act.action, note || undefined)
             setAct(null)
-            onDone(r.status === 'APPROVED' ? `${r.payments} payments (${naira(r.total)}) added for ${act.c.saver ?? 'the saver'}` : `Card ${r.reference} rejected. ${act.c.agent ?? 'The agent'} can snap it again.`)
+            onDone(r.status === 'APPROVED' ? `${r.payments} payments (${naira(r.total)}) added for ${act.c.saver ?? 'the saver'}` : `Card ${r.reference} rejected. ${act.c.agent ?? 'The agent'} can send it again.`)
           }}
         >
           {act.action === 'approve' ? (

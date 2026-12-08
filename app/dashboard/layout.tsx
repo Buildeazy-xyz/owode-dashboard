@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutGrid, ArrowLeftRight, TriangleAlert, Users, IdCard, Repeat, ShieldCheck, SquareCheck, Target, MapPin,
-  Bell, LogOut, X, CircleCheck, Loader2, Gauge, Route, Landmark, TrendingUp, Scale, ShieldAlert, Inbox, type LucideIcon,
+  Bell, LogOut, X, CircleCheck, Loader2, Gauge, Route, Landmark, TrendingUp, Scale, ShieldAlert, Inbox, BookUser, type LucideIcon,
 } from 'lucide-react'
 import { adminAPI } from '../../lib/api'
 import { field } from '../../lib/field'
@@ -29,7 +29,10 @@ const GROUPS: { label?: string; items: Item[] }[] = [
     { href: '/dashboard/ajo-approvals', label: 'Àjọ approvals', icon: SquareCheck, badge: 'approvals' },
     { href: '/dashboard/savings', label: 'Savings goals', icon: Target },
   ] },
-  { label: 'Field', items: [{ href: '/dashboard/agents', label: 'Field agents', icon: MapPin, badge: 'field' }] },
+  { label: 'Field', items: [
+    { href: '/dashboard/agents', label: 'Field agents', icon: MapPin, badge: 'field' },
+    { href: '/dashboard/olcb', label: 'OLCB contributors', icon: BookUser },
+  ] },
   // ÈÈRÀ: Fadaka's AI workforce, on OWODE's live records (through the OWODE server).
   { label: 'ÈÈRÀ', items: [
     { href: '/dashboard/eera/exec', label: 'Executive', icon: Gauge },
