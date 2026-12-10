@@ -400,7 +400,7 @@ function HandinsTab({ list, onDone }: { list: Handover[]; onDone: (m: string) =>
                   {h.depositReference && <> · ref <span className="font-mono">{h.depositReference}</span></>}
                 </p>
               </div>
-              <dl className="grid grid-cols-3 gap-x-6 gap-y-1 text-right">
+              <dl className="grid grid-cols-3 gap-x-3 sm:gap-x-6 gap-y-1 text-right">
                 <dt className="text-xs text-gray-500">Should be</dt>
                 <dt className="text-xs text-gray-500">Paid in</dt>
                 <dt className="text-xs text-gray-500">{diff > 0 ? 'Short' : diff < 0 ? 'Over' : 'Difference'}</dt>
@@ -488,7 +488,7 @@ function CardsTab({ list, onDone }: { list: PaperCard[]; onDone: (m: string) => 
               <p className="text-sm text-gray-700 mt-2">{c.payments === 1 ? cardDay(c.lastDate) : `${cardDay(c.firstDate)} to ${cardDay(c.lastDate)}`}</p>
               {c.note && <p className="text-sm text-gray-500 mt-1">“{c.note}”</p>}
             </div>
-            <dl className="grid grid-cols-3 gap-x-6 gap-y-1 text-right">
+            <dl className="grid grid-cols-3 gap-x-3 sm:gap-x-6 gap-y-1 text-right">
               <dt className="text-xs text-gray-500">Payments</dt>
               <dt className="text-xs text-gray-500">Each</dt>
               <dt className="text-xs text-gray-500">Total</dt>

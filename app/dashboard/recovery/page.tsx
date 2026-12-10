@@ -75,7 +75,7 @@ export default function RecoveryPage() {
       />
 
       {/* Summary */}
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
           <p className="text-red-600 text-sm">Active Defaults</p>
           <p className="text-2xl font-bold text-red-800">{active.length}</p>
@@ -95,7 +95,8 @@ export default function RecoveryPage() {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px]">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
               <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">Defaulter</th>
@@ -144,6 +145,7 @@ export default function RecoveryPage() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   )

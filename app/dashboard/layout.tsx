@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutGrid, ArrowLeftRight, TriangleAlert, Users, IdCard, Repeat, ShieldCheck, SquareCheck, Target, MapPin,
-  Bell, LogOut, X, CircleCheck, Loader2, Gauge, Route, Landmark, TrendingUp, Scale, ShieldAlert, Inbox, BookUser, type LucideIcon,
+  Bell, LogOut, X, Menu, CircleCheck, Loader2, Gauge, Route, Landmark, TrendingUp, Scale, ShieldAlert, Inbox, BookUser, type LucideIcon,
 } from 'lucide-react'
 import { adminAPI } from '../../lib/api'
 import { field } from '../../lib/field'
@@ -77,6 +77,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
   const [notifyError, setNotifyError] = useState('')
+  // Phones and small tablets: the menu slides in from the left instead of taking a fixed column.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => setMenuOpen(false)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
 
   useEffect(() => {
     if (!localStorage.getItem('owode_admin_token') || !localStorage.getItem('owode_admin_user')) router.push('/')
@@ -146,7 +161,34 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-[#F2F4F8] font-sans text-[#18233A]">
-      <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-[#E3E8F0] bg-white">
+      <header className="fixed inset-x-0 top-0 z-20 flex h-14 items-center gap-3 border-b border-[#E3E8F0] bg-white px-3 lg:hidden">
+        <button
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="admin-menu"
+          className="relative flex h-10 w-10 items-center justify-center rounded-md text-[#1E3561] hover:bg-[#F2F4F8]"
+        >
+          <Menu size={22} strokeWidth={2} />
+          {badges.kyc + badges.approvals + badges.field + badges.eera > 0 && (
+            <span className="absolute top-1.5 right-1.5 h-2.5 w-2.5 rounded-full bg-[#E1262D] ring-2 ring-white" aria-hidden="true" />
+          )}
+        </button>
+        <Image src="/owode-logo-clear.png" alt="OWODE" width={640} height={195} priority className="h-auto w-[110px]" />
+        <span className="ml-auto truncate text-xs font-semibold text-[#5E6A80]">Admin portal</span>
+      </header>
+
+      {menuOpen && <div className="fixed inset-0 z-30 bg-[#0F1E3D]/50 lg:hidden" onClick={closeMenu} aria-hidden="true" />}
+
+      <aside
+        id="admin-menu"
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r border-[#E3E8F0] bg-white transition-transform duration-200 lg:w-64 lg:translate-x-0 ${
+          menuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
+      >
+        <button onClick={closeMenu} aria-label="Close menu" className="absolute top-4 right-3 rounded-md p-2 text-[#5E6A80] hover:bg-[#F2F4F8] lg:hidden">
+          <X size={20} />
+        </button>
         <div className="px-6 pt-6 pb-5">
           <Image src="/owode-logo-clear.png" alt="OWODE Digital Services Limited, Alàjọ Àgbáyé" width={640} height={195} priority className="h-auto w-[176px]" />
           <div className="mt-3.5 flex items-center gap-2.5">
@@ -167,6 +209,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={closeMenu}
                     aria-current={on ? 'page' : undefined}
                     className={`flex min-h-10 items-center gap-3 rounded-md px-3 text-sm transition ${
                       on ? 'bg-[#1E3561] font-semibold text-white' : 'font-medium text-[#2B3648] hover:bg-[#F2F4F8]'
@@ -188,7 +231,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <div className="space-y-4 border-t border-[#E3E8F0] px-4 pt-4 pb-5">
           <button
-            onClick={() => setShowNotify(true)}
+            onClick={() => {
+              closeMenu()
+              setShowNotify(true)
+            }}
             className="flex h-[42px] w-full items-center justify-center gap-2.5 rounded-md border border-[#C9D2E0] text-sm font-semibold text-[#1E3561] transition hover:bg-[#F2F4F8]"
           >
             <Bell size={17} strokeWidth={1.8} aria-hidden="true" /> Send notification
@@ -215,11 +261,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      <main className="ml-64 min-h-screen px-10 pt-8 pb-12">{children}</main>
+      <main className="min-h-screen min-w-0 px-4 pt-20 pb-10 sm:px-6 lg:ml-64 lg:px-10 lg:pt-8 lg:pb-12">{children}</main>
 
       {showNotify && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && closeNotify()}>
-          <div role="dialog" aria-modal="true" aria-label="Send a notification" className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-7 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-label="Send a notification" className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 shadow-2xl sm:p-7">
             <div className="mb-5 flex items-center justify-between">
               <h2 className={`${serif.className} text-2xl font-medium`}>Send a notification</h2>
               <button onClick={closeNotify} aria-label="Close" className="-mr-2 rounded-md p-2 text-[#5E6A80] hover:bg-[#F2F4F8]">
@@ -252,7 +298,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 </div>
 
                 <p className="mb-2 text-sm font-semibold">Start from a ready message</p>
-                <div className="mb-5 grid grid-cols-2 gap-2">
+                <div className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {TEMPLATES.map((t, i) => (
                     <button
                       key={i}

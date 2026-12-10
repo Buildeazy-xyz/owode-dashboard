@@ -82,7 +82,7 @@ export default function AjoApprovalsPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-4 gap-3 mb-5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
                   {[
                     ['Contribution', money(g.amount)],
                     ['Frequency', String(g.frequency).toLowerCase()],

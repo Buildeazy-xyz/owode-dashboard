@@ -103,7 +103,7 @@ export default function TransactionsPage() {
       />
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {[
           { label: 'Total Volume', value: `₦${totalVolume.toLocaleString()}`, icon: '💳', color: 'bg-blue-50 border-blue-200 text-blue-800' },
           { label: 'Total Credits', value: `₦${totalCredit.toLocaleString()}`, icon: '⬆️', color: 'bg-green-50 border-green-200 text-green-800' },
@@ -174,7 +174,8 @@ export default function TransactionsPage() {
 
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px]">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
               <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">User</th>
@@ -252,6 +253,7 @@ export default function TransactionsPage() {
             ))}
           </tbody>
         </table>
+        </div>
         {filtered.length === 0 && (
           <div className="text-center py-16 text-gray-400">
             <p className="text-4xl mb-3">📭</p>

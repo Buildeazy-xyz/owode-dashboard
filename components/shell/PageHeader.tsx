@@ -7,7 +7,7 @@ import { serif } from '../../lib/fonts'
 
 export function PageHeader({ title, note, actions, overlap }: { title: ReactNode; note?: ReactNode; actions?: ReactNode; overlap?: boolean }) {
   return (
-    <header className={`relative -mx-10 -mt-8 mb-8 overflow-hidden bg-[#0F1E3D] px-10 pt-8 ${overlap ? 'pb-24' : 'pb-8'}`}>
+    <header className={`relative -mx-4 -mt-6 mb-6 overflow-hidden bg-[#0F1E3D] px-4 pt-6 sm:-mx-6 sm:px-6 lg:-mx-10 lg:-mt-8 lg:mb-8 lg:px-10 lg:pt-8 ${overlap ? 'pb-24' : 'pb-8'}`}>
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
         <defs>
           <pattern id="owode-engrave" width="160" height="14" patternUnits="userSpaceOnUse">
@@ -19,7 +19,7 @@ export function PageHeader({ title, note, actions, overlap }: { title: ReactNode
       <div className="relative flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
           {note && <p className="text-[13px] text-[#A9B8D6]">{note}</p>}
-          <h1 className={`${serif.className} mt-1.5 text-[40px] font-medium leading-tight text-white`}>{title}</h1>
+          <h1 className={`${serif.className} mt-1.5 text-[30px] font-medium leading-tight text-white sm:text-[40px]`}>{title}</h1>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
       </div>

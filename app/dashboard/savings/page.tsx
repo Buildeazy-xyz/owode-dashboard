@@ -60,7 +60,7 @@ export default function SavingsPage() {
         actions={<HeaderSearch value={search} onChange={setSearch} placeholder="Search by goal or member" />}
       />
 
-      <div className="grid grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {[
           { label: 'Total Goals', value: stats.totalGoals, icon: '🎯', color: 'bg-blue-50 border-blue-200 text-blue-800' },
           { label: 'Active', value: stats.activeGoals, icon: '🔵', color: 'bg-indigo-50 border-indigo-200 text-indigo-800' },
@@ -76,7 +76,8 @@ export default function SavingsPage() {
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <table className="w-full">
+        <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px]">
           <thead className="bg-gray-50 border-b border-gray-100">
             <tr>
               <th className="text-left py-4 px-6 text-xs font-semibold text-gray-500 uppercase">User</th>
@@ -146,6 +147,7 @@ export default function SavingsPage() {
             })}
           </tbody>
         </table>
+        </div>
         {filtered.length === 0 && (
           <div className="text-center py-12 text-gray-400">
             <p className="text-3xl mb-2">🐷</p>
