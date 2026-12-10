@@ -3,21 +3,22 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, ChevronLeft, ChevronRight, Phone, MapPinOff, Footprints, Users, Receipt, Landmark, CircleCheck, ArrowRightLeft, Power, PencilLine } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, ChevronDown, Phone, MapPinOff, Footprints, Users, Receipt, Landmark, CircleCheck, ArrowRightLeft, Power, PencilLine, Banknote, HandCoins } from 'lucide-react'
 import {
-  field, AgentDay, AgentDetail, OverviewAgent,
+  field, AgentDay, AgentDetail, OverviewAgent, Handover,
   naira, lagosDay, shiftDay, clock, dateAndTime, shortDate, longDay, hoursText, mapLink, problem,
 } from '../../../../lib/field'
 import { Pill, Avatar, Modal, ErrorBox, Empty, Spinner, Photo, Btn } from '../../../../components/field/ui'
 import { PageHeader, HeaderButton } from '../../../../components/shell/PageHeader'
+import { HandinsTab } from '../../../../components/field/HandIns'
 
 const DayMap = dynamic(() => import('../../../../components/field/DayMap'), {
   ssr: false,
-  loading: () => <div className="h-[520px] w-full animate-pulse bg-gray-100" />,
+  loading: () => <div className="h-[260px] w-full animate-pulse bg-gray-100" />,
 })
 const GoogleDayMap = dynamic(() => import('../../../../components/field/GoogleDayMap'), {
   ssr: false,
-  loading: () => <div className="h-[520px] w-full animate-pulse bg-gray-100" />,
+  loading: () => <div className="h-[260px] w-full animate-pulse bg-gray-100" />,
 })
 type MapKeys = { google: string | null; arcgis: string | null; googleFailed: boolean }
 
@@ -50,6 +51,9 @@ function AgentView() {
   const [toast, setToast] = useState('')
   const [allPayments, setAllPayments] = useState(false)
   const [mapKeys, setMapKeys] = useState<MapKeys>({ google: null, arcgis: null, googleFailed: false })
+  const [showSavers, setShowSavers] = useState(false)
+  // Cash still with this agent and hand-ins waiting for an admin, from the field overview.
+  const [money, setMoney] = useState<{ agent: OverviewAgent | null; handovers: Handover[]; loaded: boolean }>({ agent: null, handovers: [], loaded: false })
 
   // Map keys come from the OWODE server. Google Maps when its key is set and accepted;
   // otherwise the plain street map, so the page never goes blank.
@@ -63,6 +67,16 @@ function AgentView() {
     }
   }, [])
   const onGoogleFail = useCallback(() => setMapKeys((k) => ({ ...k, googleFailed: true })), [])
+
+  useEffect(() => {
+    let live = true
+    field.overview()
+      .then((o) => live && setMoney({ agent: o.agents.find((a) => a.id === id) ?? null, handovers: o.handovers.filter((h) => h.agentId === id), loaded: true }))
+      .catch(() => live && setMoney((m) => ({ ...m, loaded: true })))
+    return () => {
+      live = false
+    }
+  }, [id, tick])
 
   useEffect(() => {
     let live = true
@@ -140,16 +154,46 @@ function AgentView() {
         }
       />
 
+      <CashPanel
+        first={(name || 'Agent').replace(/^agent\s+/i, '').split(' ')[0]}
+        money={money}
+        onDone={(m) => {
+          setToast(m)
+          setTimeout(() => setToast(''), 4000)
+          setTick((t) => t + 1)
+          window.dispatchEvent(new Event('owode:badges'))
+        }}
+      />
+
       <h2 className="text-lg font-bold text-blue-900 mb-3">{isToday ? 'Today, ' : ''}{longDay(date)}</h2>
+      {day && <PaidList day={day} isToday={isToday} />}
       {dayErr && <ErrorBox>{dayErr}</ErrorBox>}
       {!day && !dayErr && <Spinner label="Loading the day…" />}
       {day && <DaySection day={day} isToday={isToday} focus={focus} onFocus={setFocus} asOf={dayState.at} mapKeys={mapKeys} onGoogleFail={onGoogleFail} />}
 
       {detail && (
         <>
-          <Section icon={<Users size={18} />} title="Savers" note="Balances are from the agent’s records. They never touch OWODE Alajo wallets.">
-            <SaversTable detail={detail} onMove={setMoving} />
-          </Section>
+          <section className="mb-8">
+            <button
+              onClick={() => setShowSavers((v) => !v)}
+              aria-expanded={showSavers}
+              className="flex w-full items-center gap-3 rounded-2xl bg-white px-5 py-4 text-left ring-1 ring-gray-100 shadow-sm hover:bg-blue-50/50"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-900"><Users size={18} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold text-blue-900">{(name || 'Agent').replace(/^agent\s+/i, '').split(' ')[0]}&apos;s contributors</span>
+                <span className="block text-xs text-gray-500">{detail.savers.filter((s) => s.isActive).length} contributors · balances, plans and moving a contributor</span>
+              </span>
+              <span className="text-sm font-semibold text-blue-800">{showSavers ? 'Hide' : 'View all'}</span>
+              <ChevronDown size={18} className={`text-blue-800 transition-transform ${showSavers ? 'rotate-180' : ''}`} aria-hidden="true" />
+            </button>
+            {showSavers && (
+              <div className="mt-3 bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden">
+                <p className="px-5 pt-3 text-xs text-gray-400">Balances are from the agent’s records. They never touch OWODE Alajo wallets.</p>
+                <SaversTable detail={detail} onMove={setMoving} />
+              </div>
+            )}
+          </section>
 
           <Section icon={<Receipt size={18} />} title="Recent payments" note="The last 60 this agent recorded.">
             {detail.collections.length === 0 ? (
@@ -335,12 +379,12 @@ function DaySection({ day, isToday, focus, onFocus, asOf, mapKeys, onGoogleFail 
       <div className="bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden isolate">
         {hasPlaces ? (
           mapKeys.google && !mapKeys.googleFailed ? (
-            <GoogleDayMap data={day} focus={focus} apiKey={mapKeys.google} onFail={onGoogleFail} className="h-[520px] w-full" />
+            <GoogleDayMap data={day} focus={focus} apiKey={mapKeys.google} onFail={onGoogleFail} className="h-[260px] w-full" />
           ) : (
-            <DayMap data={day} focus={focus} arcgisKey={mapKeys.arcgis} className="h-[520px] w-full" />
+            <DayMap data={day} focus={focus} arcgisKey={mapKeys.arcgis} className="h-[260px] w-full" />
           )
         ) : (
-          <div className="h-[520px] flex items-center justify-center">
+          <div className="h-[260px] flex items-center justify-center">
             <Empty icon={<MapPinOff size={20} />} title="No locations for this day">The phone did not share a location. Location may have been switched off.</Empty>
           </div>
         )}
@@ -418,6 +462,66 @@ function DaySection({ day, isToday, focus, onFocus, asOf, mapKeys, onGoogleFail 
           </ol>
         </div>
       </div>
+    </div>
+  )
+}
+
+// ---------------- Cash with the agent, and hand-ins to approve ----------------
+function CashPanel({ first, money, onDone }: { first: string; money: { agent: OverviewAgent | null; handovers: Handover[]; loaded: boolean }; onDone: (m: string) => void }) {
+  if (!money.loaded) return null
+  const cash = money.agent?.cashInHand ?? 0
+  const waiting = money.handovers
+  const sent = waiting.reduce((t, h) => t + h.declaredAmount, 0)
+  return (
+    <div className="mb-8 space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className={`rounded-2xl p-5 ring-1 shadow-sm ${cash > 0 ? 'bg-amber-50 ring-amber-200' : 'bg-white ring-gray-100'}`}>
+          <p className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700"><Banknote size={17} aria-hidden="true" /> Cash with {first}</p>
+          <p className={`mt-2 text-3xl font-bold tabular-nums ${cash > 0 ? 'text-amber-800' : 'text-gray-900'}`}>{naira(cash)}</p>
+          <p className="mt-1 text-xs text-gray-500">
+            {cash > 0
+              ? `Collected in cash and not yet handed in${money.agent?.cashSince ? `, since ${dateAndTime(money.agent.cashSince)}` : ''}.`
+              : 'Nothing to hand in right now.'}
+          </p>
+        </div>
+        <div className={`rounded-2xl p-5 ring-1 shadow-sm ${waiting.length ? 'bg-emerald-50 ring-emerald-200' : 'bg-white ring-gray-100'}`}>
+          <p className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700"><HandCoins size={17} aria-hidden="true" /> Sent to OWODE, waiting for you</p>
+          <p className={`mt-2 text-3xl font-bold tabular-nums ${waiting.length ? 'text-emerald-800' : 'text-gray-900'}`}>{naira(sent)}</p>
+          <p className="mt-1 text-xs text-gray-500">
+            {waiting.length ? `${waiting.length} hand-in${waiting.length === 1 ? '' : 's'} to check and confirm below.` : `${first} has no hand-in waiting.`}
+          </p>
+        </div>
+      </div>
+      {waiting.length > 0 && <HandinsTab list={waiting} onDone={onDone} />}
+    </div>
+  )
+}
+
+// ---------------- Who paid on the chosen day ----------------
+function PaidList({ day, isToday }: { day: AgentDay; isToday: boolean }) {
+  const paid = day.stops.filter((s) => s.kind === 'payment' && s.status !== 'VOIDED')
+  const total = paid.reduce((t, s) => t + (s.amount || 0), 0)
+  const people = new Set(paid.map((s) => s.saver)).size
+  return (
+    <div className="mb-6 bg-white rounded-2xl ring-1 ring-gray-100 shadow-sm overflow-hidden">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 pb-3">
+        <p className="font-bold text-blue-900">{isToday ? 'Paid today' : 'Paid this day'}</p>
+        <p className="text-sm text-gray-600"><b className="tabular-nums text-gray-900">{naira(total)}</b> from {people} contributor{people === 1 ? '' : 's'}</p>
+      </div>
+      {paid.length === 0 ? (
+        <p className="px-5 pb-5 text-sm text-gray-500">{isToday ? 'No one has paid yet today.' : 'No one paid this day.'}</p>
+      ) : (
+        <ul className="max-h-80 overflow-y-auto divide-y divide-gray-100 border-t border-gray-100">
+          {paid.map((s, i) => (
+            <li key={i} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+              <span className="w-12 shrink-0 text-xs tabular-nums text-gray-500">{clock(s.at)}</span>
+              <span className="min-w-0 flex-1 truncate font-medium text-gray-900">{s.saver ?? 'Contributor'}</span>
+              {s.status === 'DISPUTED' && <Pill tone="red">Disputed</Pill>}
+              <span className="font-semibold tabular-nums text-gray-900">{naira(s.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
