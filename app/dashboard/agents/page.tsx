@@ -540,6 +540,63 @@ function CardsTab({ list, onDone }: { list: PaperCard[]; onDone: (m: string) => 
 }
 
 // ---------------- Withdrawals ----------------
+// The contributor proves they asked for this withdrawal: OWODE texted them a code; the admin calls and asks
+// for it. Contributors with no phone: the code went to the admins, to be entered only after seeing or calling them.
+function PayoutCodeBox({ w, onDone }: { w: Withdrawal; onDone: (m: string) => void }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState<'' | 'send' | 'confirm'>('')
+  const [err, setErr] = useState('')
+  const [sent, setSent] = useState(false)
+  const name = w.saver ?? 'the contributor'
+  const noCodeYet = !w.codeSentAt && !sent
+  const send = async () => {
+    setBusy('send'); setErr('')
+    try {
+      const r = await field.sendPayoutCode(w.id)
+      setSent(true); setCode('')
+      onDone(r.sentTo === 'saver' ? `New code sent to ${name}'s phone.` : `${name} has no phone: the code was sent to the admins by SMS.`)
+    } catch (e) { setErr(problem(e)) } finally { setBusy('') }
+  }
+  const confirm = async () => {
+    setBusy('confirm'); setErr('')
+    try {
+      await field.confirmPayoutCode(w.id, code)
+      onDone(`${w.reference}: code correct. ${name} confirmed. You can now pay it.`)
+    } catch (e) { setErr(problem(e)) } finally { setBusy('') }
+  }
+  return (
+    <div className="mx-5 mb-4 rounded-xl bg-amber-50 ring-1 ring-amber-200 p-4">
+      <p className="text-sm font-bold text-amber-900">Step 1: confirm it is really {name}</p>
+      <p className="mt-1 text-sm text-amber-900/80">
+        {noCodeYet
+          ? 'This request came in before payout codes. Send a code, then ask the contributor for it.'
+          : w.codeTo === 'admins'
+            ? `${name} has no phone, so the code went to the admins by SMS. Enter it only after you have seen or called ${name}.`
+            : <>OWODE texted {name} a 6-digit code{w.saverPhone ? <> on <b className="tabular-nums">{w.saverPhone}</b></> : null}. Call them and ask for it. Never take the code from the agent.</>}
+      </p>
+      {w.codeExpired && !sent && <p className="mt-1 text-xs font-semibold text-red-700">This code has expired. Send a new one.</p>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!noCodeYet && (
+          <>
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="6-digit code"
+              aria-label={`Payout code for ${w.reference}`}
+              className={inputCls.replace('w-full', '') + ' w-44 tracking-[0.3em] tabular-nums'}
+            />
+            <Btn kind="primary" disabled={code.length !== 6 || !!busy} onClick={confirm}>{busy === 'confirm' ? 'Checking…' : 'Confirm code'}</Btn>
+          </>
+        )}
+        <Btn kind={noCodeYet ? 'primary' : 'ghost'} disabled={!!busy} onClick={send}>{busy === 'send' ? 'Sending…' : noCodeYet ? 'Send code' : 'Send new code'}</Btn>
+      </div>
+      {err && <p className="mt-2 text-sm font-medium text-red-700">{err}</p>}
+    </div>
+  )
+}
+
 function WithdrawalsTab({ list, twoAdmins, onDone }: { list: Withdrawal[]; twoAdmins: boolean; onDone: (m: string) => void }) {
   const [act, setAct] = useState<{ w: Withdrawal; action: 'approve' | 'paid' | 'reject' } | null>(null)
   const myId = me().id
@@ -558,6 +615,7 @@ function WithdrawalsTab({ list, twoAdmins, onDone }: { list: Withdrawal[]; twoAd
       {list.map((w) => {
         const waitingSecond = w.status === 'APPROVED'
         const iApproved = waitingSecond && !!myId && w.firstApprovedBy === myId
+        const needsCode = !!w.codeOn && !w.confirmedAt
         return (
           <Card key={w.id}>
             <div className="p-5 grid gap-6 md:grid-cols-[1fr_auto_auto] items-start">
@@ -566,6 +624,7 @@ function WithdrawalsTab({ list, twoAdmins, onDone }: { list: Withdrawal[]; twoAd
                   <p className="font-bold text-gray-900">{w.saver ?? 'Saver'}</p>
                   <span className="text-xs font-mono text-gray-500">{w.reference}</span>
                   {waitingSecond && <Pill tone="amber">Approved, waiting for a second admin</Pill>}
+                  {w.codeOn && w.confirmedAt && <Pill tone="green">Contributor confirmed</Pill>}
                 </div>
                 <p className="text-sm text-gray-500 mt-0.5">Asked {dateAndTime(w.at)} through {w.agent ?? 'their agent'}</p>
                 <p className="text-sm text-gray-600 mt-3">
@@ -583,13 +642,15 @@ function WithdrawalsTab({ list, twoAdmins, onDone }: { list: Withdrawal[]; twoAd
                 <p className="text-3xl font-bold text-blue-900 tabular-nums">{naira(w.payout)}</p>
               </div>
             </div>
-            <div className="px-5 py-3 bg-gray-50/70 border-t border-gray-100 flex gap-3 justify-end items-center">
+            {needsCode && <PayoutCodeBox w={w} onDone={onDone} />}
+            <div className="px-5 py-3 bg-gray-50/70 border-t border-gray-100 flex flex-wrap gap-3 justify-end items-center">
+              {needsCode && <span className="text-xs text-gray-500 mr-auto">Enter the contributor&apos;s code first.</span>}
               {iApproved && <span className="text-xs text-gray-500 mr-auto">You approved this. A different admin marks it paid.</span>}
               <Btn kind="danger" onClick={() => setAct({ w, action: 'reject' })}>Decline</Btn>
               {twoAdmins && !waitingSecond ? (
-                <Btn kind="primary" onClick={() => setAct({ w, action: 'approve' })}>Approve</Btn>
+                <Btn kind="primary" disabled={needsCode} onClick={() => setAct({ w, action: 'approve' })}>Approve</Btn>
               ) : (
-                <Btn kind="good" disabled={iApproved} onClick={() => setAct({ w, action: 'paid' })}>Mark as paid</Btn>
+                <Btn kind="good" disabled={iApproved || needsCode} onClick={() => setAct({ w, action: 'paid' })}>Mark as paid</Btn>
               )}
             </div>
           </Card>

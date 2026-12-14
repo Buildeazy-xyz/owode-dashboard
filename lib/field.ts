@@ -34,6 +34,9 @@ export type Withdrawal = {
   amount: number; commission: number; payout: number
   bankName: string; accountNumber: string; accountName: string
   status: 'PENDING' | 'APPROVED'; firstApprovedBy: string | null; at: string
+  // Payout code: approve/paid only after an admin enters the code the contributor received.
+  codeOn?: boolean; codeTo?: 'saver' | 'admins' | null; codeSentAt?: string | null; codeExpired?: boolean
+  confirmedAt?: string | null; saverPhone?: string
 }
 export type Dispute = {
   id: string; reference: string; saver?: string; agent?: string; amount: number
@@ -114,6 +117,8 @@ export const field = {
   reviewHandover: (id: string, action: 'confirm' | 'reject', note?: string) => post<{ reference: string; status: string }>(`/field/admin/handovers/${id}/review`, { action, note }),
   reviewWithdrawal: (id: string, action: 'approve' | 'paid' | 'reject', reason?: string) =>
     post<{ reference: string; status: string; awaitingSecond: boolean }>(`/field/admin/withdrawals/${id}/review`, { action, reason }),
+  sendPayoutCode: (id: string) => post<{ reference: string; sentTo: 'saver' | 'admins' }>(`/field/admin/withdrawals/${id}/code`, {}),
+  confirmPayoutCode: (id: string, code: string) => post<{ reference: string; confirmed: boolean }>(`/field/admin/withdrawals/${id}/confirm`, { code }),
   resolveDispute: (id: string, action: 'keep' | 'void', note: string) => post<{ reference: string; status: string }>(`/field/admin/collections/${id}/resolve`, { action, note }),
   moveSaver: (saverId: string, agentId: string) => post<{ saverId: string; agent: string }>(`/field/admin/savers/${saverId}/move`, { agentId }),
   cardPhoto: (id: string) => get<{ mime: string; data: string }>(`/field/admin/cards/${id}/photo`),
