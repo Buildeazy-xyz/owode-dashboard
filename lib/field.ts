@@ -22,6 +22,7 @@ export type OverviewAgent = {
   id: string; name: string; phone: string; isActive: boolean; savers: number
   todayTotal: number; todayCount: number; noPaymentToday: number
   cashInHand: number; cashSince: string | null; lastConfirmedHandIn: string | null
+  cashBlocked?: boolean // over ₦50,000 or held over 2 days: can't record more cash until they hand in
 }
 export type Handover = {
   id: string; reference: string; agentId: string; agent?: string

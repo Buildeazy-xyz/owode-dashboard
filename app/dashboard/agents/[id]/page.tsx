@@ -483,6 +483,11 @@ function CashPanel({ first, money, onDone }: { first: string; money: { agent: Ov
               ? `Collected in cash and not yet handed in${money.agent?.cashSince ? `, since ${dateAndTime(money.agent.cashSince)}` : ''}.`
               : 'Nothing to hand in right now.'}
           </p>
+          {money.agent?.cashBlocked && (
+            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 ring-1 ring-red-200">
+              Blocked from collecting more cash until {first} hands in (over ₦50,000 or held over 2 days). Bank transfers still work.
+            </p>
+          )}
         </div>
         <div className={`rounded-2xl p-5 ring-1 shadow-sm ${waiting.length ? 'bg-emerald-50 ring-emerald-200' : 'bg-white ring-gray-100'}`}>
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700"><HandCoins size={17} aria-hidden="true" /> Sent to OWODE, waiting for you</p>
