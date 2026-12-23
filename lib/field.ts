@@ -73,6 +73,29 @@ export type Olcb = {
   contributors: OlcbRow[]
 }
 
+// Money check: what contributors are owed against what OWODE holds. Agents' contributors only.
+export type MoneyAgent = {
+  id: string; name: string; contributors: number; owed: number
+  cash: number; cashSince: string | null; short: number
+  collected: number; share: number // last 31 days, and OWODE's 1 in 31 of it
+  noCard: number; noPhone: number
+}
+export type MoneyNow = {
+  contributors: number; owed: number; withAgents: number; shouldBeInBank: number
+  shortHandIns: number; overpaid: number; overpaidPeople: number; disputed: number
+  handIns: { count: number; expected: number; declared: number }
+  withdrawals: { count: number; payout: number }
+  cards: { none: number; waiting: number; waitingTotal: number }
+  noPhone: number
+  commission: { taken: number; waiting: number }
+  agents: MoneyAgent[]
+}
+export type MoneyCheckRow = {
+  id: string; bankBalance: number; owed: number; withAgents: number; handInsWaiting: number; shortHandIns: number; overpaid: number
+  shouldBeInBank: number; gap: number; contributors: number; noCard: number; note: string | null; createdByName: string; createdAt: string
+}
+export type MoneyCheck = { now: MoneyNow; checks: MoneyCheckRow[]; ready: boolean }
+
 export type Stop = {
   kind: 'payment' | 'no_payment'; saver?: string; at: string
   amount?: number; status?: string; reason?: string
@@ -125,6 +148,8 @@ export const field = {
   reviewCard: (id: string, action: 'approve' | 'reject', note?: string) => post<{ reference: string; status: string; payments: number; total: number }>(`/field/admin/cards/${id}/review`, { action, note }),
   olcb: (params: { q?: string; agent?: string; photo?: '' | 'yes' | 'no'; page?: number }) =>
     get<Olcb>('/field/admin/olcb', Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, String(v)]))),
+  money: () => get<MoneyCheck>('/field/admin/money'),
+  saveMoneyCheck: (bankBalance: string, note?: string) => post<MoneyCheck>('/field/admin/money', { bankBalance, note }),
   saverPhoto: (saverId: string) => get<{ mime: string; data: string; at: string }>(`/field/admin/savers/${saverId}/photo`),
   setAgentActive: (agentId: string, active: boolean) => post<{ id: string; name: string; isActive: boolean; changed: boolean; cashInHand: number; savers: number }>(`/field/admin/agents/${agentId}/active`, { active }),
 }

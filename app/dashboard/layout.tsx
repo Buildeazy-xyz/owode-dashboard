@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import {
   LayoutGrid, ArrowLeftRight, TriangleAlert, Users, IdCard, Repeat, ShieldCheck, SquareCheck, Target, MapPin,
-  Bell, LogOut, X, Menu, CircleCheck, Loader2, Gauge, Route, Landmark, TrendingUp, Scale, ShieldAlert, Inbox, BookUser, type LucideIcon,
+  Bell, LogOut, X, Menu, CircleCheck, Loader2, Gauge, Route, Landmark, TrendingUp, Scale, ShieldAlert, Inbox, BookUser, Vault, type LucideIcon,
 } from 'lucide-react'
 import { adminAPI } from '../../lib/api'
 import { field } from '../../lib/field'
@@ -16,6 +16,7 @@ type Item = { href: string; label: string; icon: LucideIcon; badge?: 'kyc' | 'ap
 const GROUPS: { label?: string; items: Item[] }[] = [
   { items: [{ href: '/dashboard', label: 'Overview', icon: LayoutGrid }] },
   { label: 'Money', items: [
+    { href: '/dashboard/money', label: 'Money check', icon: Vault },
     { href: '/dashboard/transactions', label: 'Transactions', icon: ArrowLeftRight },
     { href: '/dashboard/recovery', label: 'Recovery', icon: TriangleAlert },
   ] },
